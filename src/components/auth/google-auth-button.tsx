@@ -1,0 +1,65 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+import { GoogleIcon } from "@/components/icons/social-icons";
+import { useAuth } from "@/components/providers/auth-provider";
+import { Button } from "@/components/ui/button";
+import { errorMessageFor } from "@/lib/auth/form-errors";
+import { dashboardPathForRole, safeNextPath } from "@/lib/auth/roles";
+
+interface GoogleAuthButtonProps {
+  nextPath?: string | null;
+  disabled?: boolean;
+}
+
+/**
+ * Google sign-in through the existing Server OAuth flow. The Server callback
+ * returns auth JSON in a popup and sets the refresh/CSRF cookies; this button
+ * detects the rotated CSRF cookie and restores the session in the main tab.
+ */
+export function GoogleAuthButton({
+  nextPath,
+  disabled = false,
+}: GoogleAuthButtonProps) {
+  const { loginWithGoogle } = useAuth();
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+
+  const handleClick = async () => {
+    setPending(true);
+    try {
+      const user = await loginWithGoogle();
+      if (!user) {
+        toast.info("Google sign-in was not completed.");
+        return;
+      }
+      toast.success(`Welcome, ${user.name}.`);
+      router.replace(
+        safeNextPath(nextPath) ?? dashboardPathForRole(user.role),
+      );
+    } catch (error) {
+      toast.error("Google sign-in failed", {
+        description: errorMessageFor(error),
+      });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="w-full"
+      onClick={() => void handleClick()}
+      disabled={disabled || pending}
+      aria-busy={pending}
+    >
+      <GoogleIcon className="size-4" />
+      {pending ? "Connecting to Google…" : "Continue with Google"}
+    </Button>
+  );
+}
