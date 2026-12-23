@@ -51,15 +51,45 @@ export function OperatorCard({
               {operator.name}
             </Link>
           </h3>
-          <p className="mt-1 flex items-center gap-1 text-xs font-medium text-slate-500">
+          {operator.professionalTitle ? (
+            <p className="mt-1 text-xs font-medium text-slate-500">
+              {operator.professionalTitle}
+            </p>
+          ) : null}
+          <p className="mt-1 flex items-center gap-1 text-xs font-medium text-slate-600">
             <Stethoscope aria-hidden="true" className="size-3.5" />
-            {operator.department?.name ?? "General practice"}
+            {operator.specialties.length > 0
+              ? operator.specialties.map((specialty) => specialty.name).join(" · ")
+              : operator.department?.name ?? "General practice"}
           </p>
+          <Badge
+            variant="outline"
+            className="mt-2 w-fit"
+            title={
+              operator.directoryRecordType === "demo"
+                ? "Illustrative demo content, not a real doctor listing."
+                : "Real doctor profile reviewed by CareSync for directory publication. This is separate from BM&DC evidence confirmation."
+            }
+          >
+            {operator.directoryRecordType === "demo"
+              ? "Illustrative demo"
+              : "Real doctor listing"}
+          </Badge>
         </div>
-        <Badge variant="soft" className="shrink-0">
-          <BadgeCheck aria-hidden="true" />
-          Verified
-        </Badge>
+        {operator.bmdcEvidenceConfirmed === true ? (
+          <Badge
+            variant="soft"
+            className="shrink-0"
+            title="CareSync reviewed authoritative BM&DC evidence; this is not an official BM&DC verification."
+          >
+            <BadgeCheck aria-hidden="true" />
+            BM&DC evidence reviewed
+          </Badge>
+        ) : (
+          <Badge variant="outline" className="shrink-0">
+            Not confirmed by CareSync
+          </Badge>
+        )}
       </div>
 
       {operator.qualifications.length > 0 ? (

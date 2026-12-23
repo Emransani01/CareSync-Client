@@ -75,8 +75,21 @@ export function HomeDoctors() {
                   >
                     {item.operator.name}
                   </Link>
-                  <p className="text-xs text-slate-500">
-                    {item.operator.department?.name ?? "General practice"}
+                  {item.operator.professionalTitle ? (
+                    <p className="text-xs text-slate-500">
+                      {item.operator.professionalTitle}
+                    </p>
+                  ) : null}
+                  <p className="text-xs text-slate-600">
+                    {item.operator.specialties.length > 0
+                      ? item.operator.specialties
+                          .map((specialty) => specialty.name)
+                          .join(" · ")
+                      : item.operator.department?.name ?? "General practice"}
+                    {" · "}
+                    {item.operator.directoryRecordType === "demo"
+                      ? "Illustrative demo"
+                      : "Real doctor listing"}
                   </p>
                 </div>
                 {item.rating.averageRating !== null ? (

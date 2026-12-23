@@ -51,13 +51,44 @@ export function DoctorProfile({ operatorId }: { operatorId: string }) {
                     <h1 className="font-heading text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                       {resource.data.name}
                     </h1>
-                    <p className="mt-1 text-sm font-medium text-slate-500">
-                      {resource.data.department?.name ?? "General practice"}
+                    {resource.data.professionalTitle ? (
+                      <p className="mt-1 text-sm font-medium text-slate-500">
+                        {resource.data.professionalTitle}
+                      </p>
+                    ) : null}
+                    <p className="mt-1 text-sm font-medium text-slate-700">
+                      {resource.data.specialties.length > 0
+                        ? resource.data.specialties
+                            .map((specialty) => specialty.name)
+                            .join(" · ")
+                        : resource.data.department?.name ?? "General practice"}
                     </p>
-                    <Badge variant="soft" className="mt-2">
-                      <BadgeCheck aria-hidden="true" />
-                      CareSync Verified
+                    <Badge variant="outline" className="mt-2">
+                      {resource.data.directoryRecordType === "demo"
+                        ? "Illustrative demo profile"
+                        : "Real doctor listing · reviewed by CareSync"}
                     </Badge>
+                    {resource.data.bmdcEvidenceConfirmed === true ? (
+                      <Badge
+                        variant="soft"
+                        className="mt-2"
+                        title="Authoritative BM&DC evidence was reviewed by CareSync; this is not an official BM&DC verification."
+                      >
+                        <BadgeCheck aria-hidden="true" />
+                        BM&DC evidence reviewed
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="mt-2">
+                        Not confirmed by CareSync
+                      </Badge>
+                    )}
+                    <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-500">
+                      CareSync is not BM&DC&apos;s official verification
+                      service.
+                      {resource.data.bmdcEvidenceConfirmed === true
+                        ? " Authoritative BM&DC evidence has been reviewed by CareSync."
+                        : " No authoritative BM&DC confirmation has been recorded."}
+                    </p>
                   </div>
                 </div>
 

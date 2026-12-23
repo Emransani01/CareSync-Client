@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Filter, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -12,9 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
+  fetchBangladeshLocations,
   fetchClinics,
   fetchDepartments,
   fetchOperators,
+  type BangladeshDivisionOption,
+  type DepartmentListItem,
 } from "@/lib/api/discovery";
 import {
   buildDoctorSearchQuery,
@@ -78,11 +81,238 @@ function CatalogPagination({
   );
 }
 
+interface DoctorFilterOptions {
+  departments: DepartmentListItem[];
+  cities: string[];
+  divisions: BangladeshDivisionOption[];
+}
+
+/**
+ * Filter sidebar. It is keyed by the URL query string by its parent, so
+ * Back/Forward always reinitializes the dependent Division/District state from
+ * the URL. District options come from the Server's canonical location tree -
+ * the Client keeps no hard-coded administrative list.
+ */
+function DoctorFilters({
+  current,
+  options,
+  optionsLoading,
+  optionsError,
+  onSubmit,
+  onClear,
+}: {
+  current: DoctorSearchParams;
+  options: DoctorFilterOptions | null;
+  optionsLoading: boolean;
+  optionsError: boolean;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onClear: () => void;
+}) {
+  const [division, setDivision] = useState(current.division);
+  const [district, setDistrict] = useState(current.district);
+  const divisions = options?.divisions ?? [];
+  const selectedDivision = divisions.find((item) => item.slug === division);
+  // With no division chosen, every district stays available (grouped by
+  // division); choosing a division narrows the district list to it.
+  const districtGroups = selectedDivision ? [selectedDivision] : divisions;
+
+  const handleDivisionChange = (value: string) => {
+    setDivision(value);
+    if (!district) {
+      return;
+    }
+    const nextDivision = divisions.find((item) => item.slug === value);
+    if (
+      nextDivision &&
+      !nextDivision.districts.some((item) => item.slug === district)
+    ) {
+      setDistrict("");
+    }
+  };
+
+  return (
+    <form
+      aria-label="Filter specialists"
+      onSubmit={onSubmit}
+      className="h-fit rounded-3xl border border-slate-200/80 bg-white p-5 shadow-soft lg:sticky lg:top-24"
+    >
+      <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-slate-900">
+        <Filter aria-hidden="true" className="size-4 text-emerald-600" />
+        Filters
+      </h2>
+
+      <div className="mt-5 space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="doctor-search">Search</Label>
+          <Input
+            id="doctor-search"
+            name="q"
+            type="search"
+            placeholder="Name, condition, specialty…"
+            defaultValue={current.q}
+            maxLength={120}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="doctor-department">Department</Label>
+          <Select
+            id="doctor-department"
+            name="departmentId"
+            defaultValue={current.departmentId}
+            disabled={optionsLoading}
+          >
+            <option value="">All departments</option>
+            {(options?.departments ?? []).map((department) => (
+              <option key={department.id} value={department.id}>
+                {department.name}
+              </option>
+            ))}
+          </Select>
+          {optionsError ? (
+            <p className="text-xs text-rose-600">
+              Filter options are unavailable right now.
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="doctor-division">Division</Label>
+          <Select
+            id="doctor-division"
+            name="division"
+            value={division}
+            onChange={(event) => handleDivisionChange(event.target.value)}
+            disabled={optionsLoading}
+          >
+            <option value="">All divisions</option>
+            {divisions.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="doctor-district">District</Label>
+          <Select
+            id="doctor-district"
+            name="district"
+            value={district}
+            onChange={(event) => setDistrict(event.target.value)}
+            disabled={optionsLoading}
+          >
+            <option value="">All districts</option>
+            {districtGroups.map((group) => (
+              <optgroup key={group.slug} label={group.name}>
+                {group.districts.map((item) => (
+                  <option key={item.slug} value={item.slug}>
+                    {item.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="doctor-city">City / area</Label>
+          <Select
+            id="doctor-city"
+            name="city"
+            defaultValue={current.city}
+            disabled={optionsLoading}
+          >
+            <option value="">Any location</option>
+            {(options?.cities ?? []).map((city) => (
+              <option key={city} value={city}>
+                {city}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <fieldset className="grid grid-cols-2 gap-3">
+          <legend className="mb-1.5 text-sm font-medium text-slate-700">
+            Consultation fee (৳)
+          </legend>
+          <div className="space-y-1.5">
+            <Label htmlFor="doctor-min-fee" className="text-xs">
+              Minimum
+            </Label>
+            <Input
+              id="doctor-min-fee"
+              name="minFee"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              placeholder="0"
+              defaultValue={poishaToTakaInput(current.minFeePoisha)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="doctor-max-fee" className="text-xs">
+              Maximum
+            </Label>
+            <Input
+              id="doctor-max-fee"
+              name="maxFee"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              placeholder="Any"
+              defaultValue={poishaToTakaInput(current.maxFeePoisha)}
+            />
+          </div>
+        </fieldset>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="doctor-sort">Sort by</Label>
+            <Select id="doctor-sort" name="sort" defaultValue={current.sort}>
+              {DOCTOR_SORT_FIELDS.map((field) => (
+                <option key={field} value={field}>
+                  {DOCTOR_SORT_LABELS[field]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="doctor-order">Order</Label>
+            <Select id="doctor-order" name="order" defaultValue={current.order}>
+              <option value="asc">Ascending</option>
+              <option value="desc">Descending</option>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-5 flex gap-2">
+        <Button type="submit" className="flex-1">
+          <Search aria-hidden="true" />
+          Apply
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label="Clear all filters"
+          onClick={onClear}
+        >
+          <RotateCcw aria-hidden="true" />
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /**
  * Find Specialists catalog backed by the Server compound search API
- * (GET /operators with q, departmentId, minFee, maxFee, city, sort, order,
- * page, limit). Filters are mirrored in the URL for shareable, back/forward
- * friendly state.
+ * (GET /operators with q, departmentId, minFee, maxFee, city, division,
+ * district, sort, order, page, limit). Filters are mirrored in the URL for
+ * shareable, back/forward friendly state.
  */
 export function DoctorCatalog() {
   const searchParams = useSearchParams();
@@ -106,6 +336,8 @@ export function DoctorCatalog() {
             ? { maxFee: current.maxFeePoisha }
             : {}),
           ...(current.city ? { city: current.city } : {}),
+          ...(current.division ? { division: current.division } : {}),
+          ...(current.district ? { district: current.district } : {}),
           sort: current.sort,
           order: current.order,
           page: current.page,
@@ -119,6 +351,8 @@ export function DoctorCatalog() {
       current.minFeePoisha,
       current.maxFeePoisha,
       current.city,
+      current.division,
+      current.district,
       current.sort,
       current.order,
       current.page,
@@ -127,13 +361,15 @@ export function DoctorCatalog() {
   const doctors = useApiResource(loadDoctors);
 
   const loadFilterOptions = useCallback(async (signal: AbortSignal) => {
-    const [departments, clinics] = await Promise.all([
+    const [departments, clinics, divisions] = await Promise.all([
       fetchDepartments({ page: 1, limit: 50 }, { signal }),
       fetchClinics({ page: 1, limit: 50 }, { signal }),
+      fetchBangladeshLocations({ signal }),
     ]);
     return {
       departments: departments.items,
       cities: [...new Set(clinics.items.map((clinic) => clinic.city))].sort(),
+      divisions,
     };
   }, []);
   const filterOptions = useApiResource(loadFilterOptions);
@@ -167,6 +403,8 @@ export function DoctorCatalog() {
       ...(minFeePoisha !== undefined ? { minFeePoisha } : {}),
       ...(maxFeePoisha !== undefined ? { maxFeePoisha } : {}),
       city: String(formData.get("city") ?? ""),
+      division: String(formData.get("division") ?? ""),
+      district: String(formData.get("district") ?? ""),
       sort: String(formData.get("sort") ?? "name") as DoctorSortField,
       order: formData.get("order") === "desc" ? "desc" : "asc",
       page: 1,
@@ -178,141 +416,15 @@ export function DoctorCatalog() {
 
   return (
     <div className="container-page grid gap-8 py-10 sm:py-12 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <form
+      <DoctorFilters
         key={searchKey}
-        aria-label="Filter specialists"
+        current={current}
+        options={filterOptions.data ?? null}
+        optionsLoading={filterOptions.isLoading}
+        optionsError={filterOptions.isError}
         onSubmit={handleSubmit}
-        className="h-fit rounded-3xl border border-slate-200/80 bg-white p-5 shadow-soft lg:sticky lg:top-24"
-      >
-        <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-slate-900">
-          <Filter aria-hidden="true" className="size-4 text-emerald-600" />
-          Filters
-        </h2>
-
-        <div className="mt-5 space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="doctor-search">Search</Label>
-            <Input
-              id="doctor-search"
-              name="q"
-              type="search"
-              placeholder="Name, condition, specialty…"
-              defaultValue={current.q}
-              maxLength={120}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="doctor-department">Department</Label>
-            <Select
-              id="doctor-department"
-              name="departmentId"
-              defaultValue={current.departmentId}
-              disabled={filterOptions.isLoading}
-            >
-              <option value="">All departments</option>
-              {(filterOptions.data?.departments ?? []).map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </Select>
-            {filterOptions.isError ? (
-              <p className="text-xs text-rose-600">
-                Departments are unavailable right now.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="doctor-city">Location</Label>
-            <Select
-              id="doctor-city"
-              name="city"
-              defaultValue={current.city}
-              disabled={filterOptions.isLoading}
-            >
-              <option value="">Any location</option>
-              {(filterOptions.data?.cities ?? []).map((city) => (
-                <option key={city} value={city}>
-                  {city}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <fieldset className="grid grid-cols-2 gap-3">
-            <legend className="mb-1.5 text-sm font-medium text-slate-700">
-              Consultation fee (৳)
-            </legend>
-            <div className="space-y-1.5">
-              <Label htmlFor="doctor-min-fee" className="text-xs">
-                Minimum
-              </Label>
-              <Input
-                id="doctor-min-fee"
-                name="minFee"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                placeholder="0"
-                defaultValue={poishaToTakaInput(current.minFeePoisha)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="doctor-max-fee" className="text-xs">
-                Maximum
-              </Label>
-              <Input
-                id="doctor-max-fee"
-                name="maxFee"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                placeholder="Any"
-                defaultValue={poishaToTakaInput(current.maxFeePoisha)}
-              />
-            </div>
-          </fieldset>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="doctor-sort">Sort by</Label>
-              <Select id="doctor-sort" name="sort" defaultValue={current.sort}>
-                {DOCTOR_SORT_FIELDS.map((field) => (
-                  <option key={field} value={field}>
-                    {DOCTOR_SORT_LABELS[field]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="doctor-order">Order</Label>
-              <Select id="doctor-order" name="order" defaultValue={current.order}>
-                <option value="asc">Ascending</option>
-                <option value="desc">Descending</option>
-              </Select>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-5 flex gap-2">
-          <Button type="submit" className="flex-1">
-            <Search aria-hidden="true" />
-            Apply
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Clear all filters"
-            onClick={() => navigate(DEFAULT_DOCTOR_SEARCH)}
-          >
-            <RotateCcw aria-hidden="true" />
-          </Button>
-        </div>
-      </form>
+        onClear={() => navigate(DEFAULT_DOCTOR_SEARCH)}
+      />
 
       <div className="min-w-0">
         <AsyncSection
@@ -327,8 +439,8 @@ export function DoctorCatalog() {
         >
           {pagination ? (
             <p className="text-sm text-slate-500">
-              Showing {items.length} of {pagination.totalItems} verified
-              specialists
+              Showing {items.length} of {pagination.totalItems} listed
+              doctor profiles
             </p>
           ) : null}
           <ul className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">

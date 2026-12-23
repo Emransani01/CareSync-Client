@@ -39,9 +39,12 @@ const topRatedOperatorSchema = z.object({
     name: z.string(),
     avatarUrl: z.string().optional(),
     bio: z.string().optional(),
+    professionalTitle: z.string().optional(),
     qualifications: z.array(z.string()),
     experienceYears: z.number().optional(),
+    directoryRecordType: z.enum(["demo", "real"]),
     department: departmentSummarySchema.nullable(),
+    specialties: z.array(departmentSummarySchema),
     clinics: z.array(clinicSummarySchema),
     availableFeeRange: z
       .object({ minPoisha: z.number().int(), maxPoisha: z.number().int() })

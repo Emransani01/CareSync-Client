@@ -21,6 +21,8 @@ export interface DoctorSearchParams {
   minFeePoisha?: number;
   maxFeePoisha?: number;
   city: string;
+  division: string;
+  district: string;
   sort: DoctorSortField;
   order: DoctorSortOrder;
   page: number;
@@ -30,6 +32,8 @@ export const DEFAULT_DOCTOR_SEARCH: DoctorSearchParams = {
   q: "",
   departmentId: "",
   city: "",
+  division: "",
+  district: "",
   sort: "name",
   order: "asc",
   page: 1,
@@ -69,6 +73,8 @@ export function parseDoctorSearchParams(
     ...(minFeePoisha !== undefined ? { minFeePoisha } : {}),
     ...(maxFeePoisha !== undefined ? { maxFeePoisha } : {}),
     city: params.get("city")?.trim() ?? "",
+    division: params.get("division")?.trim() ?? "",
+    district: params.get("district")?.trim() ?? "",
     sort,
     order,
     page,
@@ -87,6 +93,8 @@ export function buildDoctorSearchQuery(params: DoctorSearchParams): string {
     search.set("maxFee", String(params.maxFeePoisha));
   }
   if (params.city) search.set("city", params.city);
+  if (params.division) search.set("division", params.division);
+  if (params.district) search.set("district", params.district);
   if (params.sort !== "name") search.set("sort", params.sort);
   if (params.order !== "asc") search.set("order", params.order);
   if (params.page > 1) search.set("page", String(params.page));

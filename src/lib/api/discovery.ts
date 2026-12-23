@@ -39,9 +39,12 @@ const operatorSchema = z.object({
   name: z.string(),
   avatarUrl: z.string().optional(),
   bio: z.string().optional(),
+  professionalTitle: z.string().optional(),
   qualifications: z.array(z.string()),
   experienceYears: z.number().optional(),
+  directoryRecordType: z.enum(["demo", "real"]),
   department: departmentSummarySchema.nullable(),
+  specialties: z.array(departmentSummarySchema),
   clinics: z.array(clinicSummarySchema),
   availableFeeRange: z
     .object({
@@ -49,6 +52,8 @@ const operatorSchema = z.object({
       maxPoisha: z.number().int(),
     })
     .nullable(),
+  /** Present only after authoritative BM&DC evidence was reviewed and approved. */
+  bmdcEvidenceConfirmed: z.boolean().optional(),
 });
 
 const departmentSchema = z.object({
@@ -66,6 +71,8 @@ const clinicSchema = z.object({
   description: z.string().optional(),
   address: z.string(),
   city: z.string(),
+  division: z.string().optional(),
+  district: z.string().optional(),
   location: z.object({
     type: z.literal("Point"),
     coordinates: z.tuple([z.number(), z.number()]),
@@ -73,6 +80,25 @@ const clinicSchema = z.object({
   imageUrl: z.string().optional(),
   departments: z.array(departmentSummarySchema),
   amenities: z.array(z.string()),
+});
+
+const districtSchema = z.object({
+  code: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  divisionSlug: z.string(),
+});
+
+const divisionSchema = z.object({
+  code: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  districts: z.array(districtSchema),
+});
+
+const locationsResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({ divisions: z.array(divisionSchema) }),
 });
 
 function createListResponseSchema<ItemSchema extends z.ZodType>(
@@ -99,6 +125,8 @@ export type DiscoveryPagination = ApiPagination;
 export type OperatorListItem = z.infer<typeof operatorSchema>;
 export type DepartmentListItem = z.infer<typeof departmentSchema>;
 export type ClinicListItem = z.infer<typeof clinicSchema>;
+export type BangladeshDivisionOption = z.infer<typeof divisionSchema>;
+export type BangladeshDistrictOption = z.infer<typeof districtSchema>;
 
 export interface DiscoveryListResult<T> {
   items: T[];
@@ -116,6 +144,8 @@ export interface DiscoveryListQuery {
 export interface OperatorListQuery extends DiscoveryListQuery {
   departmentId?: string;
   city?: string;
+  division?: string;
+  district?: string;
   minFee?: number;
   maxFee?: number;
 }
@@ -123,6 +153,8 @@ export interface OperatorListQuery extends DiscoveryListQuery {
 export interface ClinicListQuery extends DiscoveryListQuery {
   departmentId?: string;
   city?: string;
+  division?: string;
+  district?: string;
 }
 
 export async function fetchOperators(
@@ -173,4 +205,18 @@ export async function fetchClinics(
     ...(options.signal ? { signal: options.signal } : {}),
   });
   return response.data;
+}
+
+/**
+ * Fetches the Server's canonical Bangladesh division/district tree. The
+ * Client must never keep its own copy of the administrative list.
+ */
+export async function fetchBangladeshLocations(
+  options: { signal?: AbortSignal } = {},
+): Promise<BangladeshDivisionOption[]> {
+  const response = await apiRequest("/locations", {
+    schema: locationsResponseSchema,
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+  return response.data.divisions;
 }

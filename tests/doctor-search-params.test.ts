@@ -23,7 +23,7 @@ describe("doctor search params", () => {
     expect(
       parseDoctorSearchParams(
         params(
-          "q=heart&departmentId=670000000000000000000001&minFee=50000&maxFee=200000&city=Dhaka&sort=experienceYears&order=desc&page=3",
+          "q=heart&departmentId=670000000000000000000001&minFee=50000&maxFee=200000&city=Dhaka&division=dhaka&district=dhaka&sort=experienceYears&order=desc&page=3",
         ),
       ),
     ).toEqual({
@@ -32,10 +32,21 @@ describe("doctor search params", () => {
       minFeePoisha: 50_000,
       maxFeePoisha: 200_000,
       city: "Dhaka",
+      division: "dhaka",
+      district: "dhaka",
       sort: "experienceYears",
       order: "desc",
       page: 3,
     });
+  });
+
+  it("parses division-only and district-only filters", () => {
+    expect(
+      parseDoctorSearchParams(params("division=khulna")),
+    ).toMatchObject({ division: "khulna", district: "" });
+    expect(
+      parseDoctorSearchParams(params("district=khulna")),
+    ).toMatchObject({ division: "", district: "khulna" });
   });
 
   it("ignores invalid values", () => {
@@ -54,6 +65,8 @@ describe("doctor search params", () => {
       minFeePoisha: 10_000,
       maxFeePoisha: 90_000,
       city: "Chattogram",
+      division: "chattogram",
+      district: "chattogram",
       sort: "createdAt" as const,
       order: "desc" as const,
       page: 2,
@@ -61,6 +74,8 @@ describe("doctor search params", () => {
     const query = buildDoctorSearchQuery(filtered);
     expect(query).toContain("q=skin");
     expect(query).toContain("minFee=10000");
+    expect(query).toContain("division=chattogram");
+    expect(query).toContain("district=chattogram");
     expect(query).toContain("sort=createdAt");
     expect(query).toContain("order=desc");
     expect(query).toContain("page=2");
