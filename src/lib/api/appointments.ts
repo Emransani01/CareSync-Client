@@ -158,10 +158,9 @@ function invalidCreateAppointmentError(
  * Creates a patient appointment via POST /api/v1/appointments.
  *
  * The Server accepts the idempotency key in the JSON body (`idempotencyKey`)
- * and also lets an `Idempotency-Key` header override it when present. The
- * browser Client sends the key in the body only: the Server CORS configuration
- * does not allow the `Idempotency-Key` request header, so sending it as a
- * custom header would fail preflight for cross-origin browser requests.
+ * or in the `Idempotency-Key` header, which takes precedence. The Client sends
+ * the header now that the Server CORS allowlist includes it; the body field
+ * remains a supported Server fallback for older callers.
  *
  * Both a fresh booking and an idempotent replay return HTTP 201 with
  * `{ success: true, data: { appointment } }`.
@@ -181,10 +180,14 @@ export async function createAppointment(
     body: {
       slotId,
       paymentMethod,
-      ...(idempotencyKey !== undefined ? { idempotencyKey } : {}),
     },
     schema: appointmentResponseSchema,
-    headers: { authorization: `Bearer ${accessToken}` },
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      ...(idempotencyKey !== undefined
+        ? { "Idempotency-Key": idempotencyKey }
+        : {}),
+    },
     ...(options.signal ? { signal: options.signal } : {}),
   });
   return response.data.appointment;
