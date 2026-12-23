@@ -116,6 +116,67 @@ describe("registration booking context", () => {
     });
   });
 
+  it("submits the optional patient profile image URL", async () => {
+    const user = userEvent.setup();
+    mocks.registerPatient.mockResolvedValue({
+      name: "Synthetic Patient",
+      role: "patient",
+    });
+    render(<PatientRegistrationForm />);
+
+    await user.type(
+      screen.getByLabelText(/^full name/i),
+      "Synthetic Patient",
+    );
+    await user.type(
+      screen.getByLabelText(/^email address/i),
+      "patient@example.test",
+    );
+    await user.type(
+      screen.getByLabelText(/^profile image url/i),
+      "https://images.example.test/avatar.png",
+    );
+    await user.type(screen.getByLabelText(/^password/i), PASSWORD);
+    await user.type(screen.getByLabelText(/^confirm password/i), PASSWORD);
+    await user.click(
+      screen.getByRole("button", { name: "Create patient account" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.registerPatient).toHaveBeenCalledWith({
+        name: "Synthetic Patient",
+        email: "patient@example.test",
+        password: PASSWORD,
+        avatarUrl: "https://images.example.test/avatar.png",
+      }),
+    );
+  });
+
+  it("blocks patient registration when the passwords do not match", async () => {
+    const user = userEvent.setup();
+    render(<PatientRegistrationForm />);
+
+    await user.type(
+      screen.getByLabelText(/^full name/i),
+      "Synthetic Patient",
+    );
+    await user.type(
+      screen.getByLabelText(/^email address/i),
+      "patient@example.test",
+    );
+    await user.type(screen.getByLabelText(/^password/i), PASSWORD);
+    await user.type(
+      screen.getByLabelText(/^confirm password/i),
+      "Different-Password1!",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Create patient account" }),
+    );
+
+    expect(await screen.findByText("Passwords do not match.")).toBeInTheDocument();
+    expect(mocks.registerPatient).not.toHaveBeenCalled();
+  });
+
   it("preserves next through operator registration links but sends a new operator to the operator dashboard", async () => {
     const user = userEvent.setup();
     mocks.registerOperator.mockResolvedValue({
@@ -246,6 +307,142 @@ describe("registration booking context", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/login",
+    );
+  });
+
+  it("submits optional professional application details", async () => {
+    const user = userEvent.setup();
+    mocks.registerOperator.mockResolvedValue({
+      name: "Synthetic Doctor",
+      role: "operator",
+    });
+    render(<OperatorRegistrationForm />);
+
+    const department = screen.getByLabelText(/^department/i);
+    await waitFor(() => expect(department).toBeEnabled());
+    await user.selectOptions(department, "670000000000000000000001");
+    await user.type(
+      screen.getByLabelText(/^full name/i),
+      "Synthetic Doctor",
+    );
+    await user.type(
+      screen.getByLabelText(/^email address/i),
+      "doctor@example.test",
+    );
+    await user.type(
+      screen.getByLabelText(/^medical license number/i),
+      "BMDC-12345",
+    );
+    await user.type(
+      screen.getByLabelText(/^professional qualifications/i),
+      "MBBS, FCPS",
+    );
+    await user.type(screen.getByLabelText(/^years of experience/i), "12");
+    await user.type(
+      screen.getByLabelText(/^professional bio/i),
+      "Heart specialist",
+    );
+    await user.type(
+      screen.getByLabelText(/^profile image url/i),
+      "https://images.example.test/doctor.png",
+    );
+    await user.type(screen.getByLabelText(/^password/i), PASSWORD);
+    await user.type(screen.getByLabelText(/^confirm password/i), PASSWORD);
+    await user.click(
+      screen.getByRole("button", { name: "Create operator account" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.registerOperator).toHaveBeenCalledWith(
+        expect.objectContaining({
+          licenseNumber: "BMDC-12345",
+          departmentId: "670000000000000000000001",
+          qualifications: ["MBBS", "FCPS"],
+          experienceYears: 12,
+          bio: "Heart specialist",
+          avatarUrl: "https://images.example.test/doctor.png",
+        }),
+      ),
+    );
+  });
+
+  it("blocks operator registration when required fields are empty", async () => {
+    const user = userEvent.setup();
+    render(<OperatorRegistrationForm />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^department/i)).toBeEnabled(),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Create operator account" }),
+    );
+
+    expect(
+      await screen.findByText("License number is required."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Select a department.")).toBeInTheDocument();
+    expect(mocks.registerOperator).not.toHaveBeenCalled();
+  });
+
+  it("shows the department loading state until the API responds", async () => {
+    let resolveDepartments!: (value: unknown) => void;
+    mocks.fetchDepartments.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDepartments = resolve;
+      }),
+    );
+    render(<OperatorRegistrationForm />);
+
+    expect(
+      screen.getByRole("option", { name: /loading departments/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^department/i)).toBeDisabled();
+
+    resolveDepartments({ items: [] });
+    expect(
+      await screen.findByRole("option", { name: /no departments available/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("disables department selection when no departments are configured", async () => {
+    mocks.fetchDepartments.mockResolvedValue({ items: [] });
+    render(<OperatorRegistrationForm />);
+
+    expect(
+      await screen.findByRole("option", { name: /no departments available/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^department/i)).toBeDisabled();
+  });
+
+  it("shows a retryable department error and reloads on retry", async () => {
+    mocks.fetchDepartments
+      .mockRejectedValueOnce(new Error("Synthetic network failure"))
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: "670000000000000000000001",
+            name: "Cardiology",
+            slug: "cardiology",
+          },
+        ],
+      });
+    const user = userEvent.setup();
+    render(<OperatorRegistrationForm />);
+
+    expect(
+      await screen.findByText(/departments could not be loaded/i),
+    ).toBeInTheDocument();
+    // One inline error only; the retry control does not repeat the message.
+    expect(
+      screen.getAllByText(/departments could not be loaded/i),
+    ).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /retry/i }));
+
+    await waitFor(() =>
+      expect(mocks.fetchDepartments).toHaveBeenCalledTimes(2),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^department/i)).toBeEnabled(),
     );
   });
 });

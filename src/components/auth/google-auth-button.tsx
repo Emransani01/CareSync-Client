@@ -53,6 +53,7 @@ export function GoogleAuthButton({
     <Button
       type="button"
       variant="outline"
+      size="lg"
       className="w-full"
       onClick={() => void handleClick()}
       disabled={disabled || pending}

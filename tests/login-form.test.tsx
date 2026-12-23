@@ -52,21 +52,35 @@ beforeEach(() => {
 });
 
 describe("LoginForm booking context", () => {
-  it("preserves the booking next path in both registration links", () => {
+  it("renders the required email, password, and Google sign-in controls", () => {
+    render(<LoginForm />);
+
+    expect(screen.getByLabelText(/^email address/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^password/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /continue with google/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^sign in$/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("preserves the booking next path in the single signup link", () => {
     render(<LoginForm />);
 
     expect(
-      screen.getByRole("link", { name: "Create a patient account" }),
+      screen.getByRole("link", { name: "Create New Account" }),
     ).toHaveAttribute(
       "href",
       `/register/patient?next=${ENCODED_BOOKING}`,
     );
     expect(
-      screen.getByRole("link", { name: "Register as an operator" }),
-    ).toHaveAttribute(
-      "href",
-      `/register/operator?next=${ENCODED_BOOKING}`,
-    );
+      screen.queryByRole("link", { name: "Create a patient account" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Register as an operator" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Not a member?")).toBeInTheDocument();
   });
 
   it("returns a signed-in patient to the booking URL with operatorId", async () => {
@@ -106,11 +120,8 @@ describe("LoginForm booking context", () => {
     render(<LoginForm />);
 
     expect(
-      screen.getByRole("link", { name: "Create a patient account" }),
+      screen.getByRole("link", { name: "Create New Account" }),
     ).toHaveAttribute("href", "/register/patient");
-    expect(
-      screen.getByRole("link", { name: "Register as an operator" }),
-    ).toHaveAttribute("href", "/register/operator");
 
     await user.type(
       screen.getByLabelText(/^email address/i),

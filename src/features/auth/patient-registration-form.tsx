@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { AuthCard } from "@/components/auth/auth-card";
 import { FormField } from "@/components/auth/form-field";
+import { ProfileImageField } from "@/components/auth/profile-image-field";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordRequirements } from "@/components/auth/password-requirements";
 import { RoleSwitch } from "@/components/auth/role-switch";
 import { useAuth } from "@/components/providers/auth-provider";
 import { LoadingState } from "@/components/shared/loading-state";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
@@ -29,12 +31,18 @@ import {
 import { patientRegistrationFormSchema } from "@/lib/auth/schemas";
 
 export function PatientRegistrationForm() {
-  const { registerPatient, status, user } = useAuth();
+  const { registerPatient, uploadAvatar, status, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get("next"));
+  const submittingRef = useRef(false);
   const [pending, setPending] = useState(false);
+  const [stage, setStage] = useState<"idle" | "registering" | "uploading">(
+    "idle",
+  );
   const [password, setPassword] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
@@ -53,6 +61,9 @@ export function PatientRegistrationForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
     setFormError(null);
     setFieldErrors({});
     const formData = new FormData(event.currentTarget);
@@ -68,7 +79,9 @@ export function PatientRegistrationForm() {
       return;
     }
 
+    submittingRef.current = true;
     setPending(true);
+    setStage("registering");
     try {
       const registered = await registerPatient({
         name: parsed.data.name,
@@ -78,6 +91,19 @@ export function PatientRegistrationForm() {
           ? { avatarUrl: parsed.data.avatarUrl }
           : {}),
       });
+      // The upload endpoint requires an authenticated session. Registration
+      // just created one, so a device-selected image is uploaded now and the
+      // Server persists the permanent URL (never the local preview).
+      if (selectedFile) {
+        setStage("uploading");
+        try {
+          await uploadAvatar(selectedFile);
+        } catch (uploadError) {
+          toast.error("Account created, but the profile image was not uploaded", {
+            description: errorMessageFor(uploadError),
+          });
+        }
+      }
       toast.success(`Welcome to CareSync, ${registered.name}.`);
       router.replace(nextPath ?? dashboardPathForRole(registered.role));
     } catch (error) {
@@ -88,7 +114,9 @@ export function PatientRegistrationForm() {
       setFormError(message);
       toast.error("Registration failed", { description: message });
     } finally {
+      submittingRef.current = false;
       setPending(false);
+      setStage("idle");
     }
   };
 
@@ -102,14 +130,18 @@ export function PatientRegistrationForm() {
 
   return (
     <AuthCard
+      eyebrow="Patient account"
       title="Create your patient account"
       description="Book verified specialists, keep your care history together, and manage appointments in one place."
+      badge={<Badge variant="soft">New patient</Badge>}
+      compact
+      className="sm:p-9 lg:[&_input:not([type=file])]:h-9 lg:[&_select]:h-9"
       footer={
         <p>
           Already registered?{" "}
           <Link
             href={withNextPath("/login", nextPath)}
-            className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
+            className="font-semibold text-emerald-700 underline-offset-4 hover:underline focus-visible:rounded focus-visible:ring-4 focus-visible:ring-emerald-500/20 focus-visible:outline-none"
           >
             Sign in
           </Link>
@@ -121,7 +153,7 @@ export function PatientRegistrationForm() {
       <form
         noValidate
         onSubmit={(event) => void handleSubmit(event)}
-        className="mt-5 space-y-4"
+        className="mt-5 space-y-6 lg:mt-3 lg:space-y-2.5"
       >
         {formError ? (
           <p
@@ -132,120 +164,154 @@ export function PatientRegistrationForm() {
           </p>
         ) : null}
 
-        <FormField
-          id="patient-name"
-          label="Full name"
-          error={fieldErrors.name}
-          required
+        <section
+          aria-labelledby="patient-details-heading"
+          className="space-y-4 lg:space-y-2.5"
         >
-          <Input
-            id="patient-name"
-            name="name"
-            autoComplete="name"
-            placeholder="Ayesha Rahman"
-            disabled={pending}
-            aria-invalid={Boolean(fieldErrors.name)}
-            aria-describedby={
-              fieldErrors.name ? "patient-name-error" : undefined
-            }
-          />
-        </FormField>
-
-        <FormField
-          id="patient-email"
-          label="Email address"
-          error={fieldErrors.email}
-          required
-        >
-          <Input
-            id="patient-email"
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            disabled={pending}
-            aria-invalid={Boolean(fieldErrors.email)}
-            aria-describedby={
-              fieldErrors.email ? "patient-email-error" : undefined
-            }
-          />
-        </FormField>
-
-        <FormField
-          id="patient-avatar"
-          label="Profile image URL"
-          error={fieldErrors.avatarUrl}
-          hint="Optional. A public http(s) image URL; you can update it later."
-        >
-          <Input
-            id="patient-avatar"
-            name="avatarUrl"
-            type="url"
-            inputMode="url"
-            autoComplete="url"
-            placeholder="https://example.com/avatar.png"
-            disabled={pending}
-            aria-invalid={Boolean(fieldErrors.avatarUrl)}
-            aria-describedby={
-              fieldErrors.avatarUrl
-                ? "patient-avatar-error"
-                : "patient-avatar-hint"
-            }
-          />
-        </FormField>
-
-        <FormField
-          id="patient-password"
-          label="Password"
-          error={fieldErrors.password}
-          required
-        >
-          <div className="space-y-2">
-            <PasswordInput
-              id="patient-password"
-              name="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={pending}
-              aria-invalid={Boolean(fieldErrors.password)}
-              aria-describedby={passwordDescribedBy}
-            />
-            <PasswordRequirements
-              id="patient-password-requirements"
-              password={password}
-            />
+          <div className="lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2">
+            <h2
+              id="patient-details-heading"
+              className="font-heading text-sm font-bold tracking-wide text-slate-900 uppercase"
+            >
+              Your details
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 lg:mt-0">
+              Tell us who you are and how to reach you.
+            </p>
           </div>
-        </FormField>
 
-        <FormField
-          id="patient-confirm-password"
-          label="Confirm password"
-          error={fieldErrors.confirmPassword}
-          required
-        >
-          <PasswordInput
-            id="patient-confirm-password"
-            name="confirmPassword"
-            autoComplete="new-password"
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-3">
+            <FormField
+              id="patient-name"
+              label="Full name"
+              error={fieldErrors.name}
+              required
+            >
+              <Input
+                id="patient-name"
+                name="name"
+                autoComplete="name"
+                placeholder="Ayesha Rahman"
+                disabled={pending}
+                aria-invalid={Boolean(fieldErrors.name)}
+                aria-describedby={
+                  fieldErrors.name ? "patient-name-error" : undefined
+                }
+              />
+            </FormField>
+
+            <FormField
+              id="patient-email"
+              label="Email address"
+              error={fieldErrors.email}
+              required
+            >
+              <Input
+                id="patient-email"
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                disabled={pending}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={
+                  fieldErrors.email ? "patient-email-error" : undefined
+                }
+              />
+            </FormField>
+          </div>
+
+          <ProfileImageField
+            id="patient-avatar"
+            avatarUrl={avatarUrl}
+            onAvatarUrlChange={setAvatarUrl}
+            selectedFile={selectedFile}
+            onSelectFile={setSelectedFile}
+            error={fieldErrors.avatarUrl}
             disabled={pending}
-            aria-invalid={Boolean(fieldErrors.confirmPassword)}
-            aria-describedby={
-              fieldErrors.confirmPassword
-                ? "patient-confirm-password-error"
-                : undefined
-            }
           />
-        </FormField>
+        </section>
+
+        <div className="border-t border-slate-100" />
+
+        <section
+          aria-labelledby="patient-security-heading"
+          className="space-y-4 lg:space-y-2.5"
+        >
+          <div className="lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2">
+            <h2
+              id="patient-security-heading"
+              className="font-heading text-sm font-bold tracking-wide text-slate-900 uppercase"
+            >
+              Secure your account
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 lg:mt-0">
+              Choose a strong password you do not reuse elsewhere.
+            </p>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-3">
+            <FormField
+              id="patient-password"
+              label="Password"
+              error={fieldErrors.password}
+              required
+            >
+              <PasswordInput
+                id="patient-password"
+                name="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={pending}
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={passwordDescribedBy}
+              />
+            </FormField>
+
+            <FormField
+              id="patient-confirm-password"
+              label="Confirm password"
+              error={fieldErrors.confirmPassword}
+              required
+            >
+              <PasswordInput
+                id="patient-confirm-password"
+                name="confirmPassword"
+                autoComplete="new-password"
+                disabled={pending}
+                aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                aria-describedby={
+                  fieldErrors.confirmPassword
+                    ? "patient-confirm-password-error"
+                    : undefined
+                }
+              />
+            </FormField>
+
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/60 px-3 py-2.5 lg:col-span-2 lg:py-0.5">
+              <PasswordRequirements
+                id="patient-password-requirements"
+                password={password}
+                className="lg:gap-0.5 lg:text-[11px]"
+              />
+            </div>
+          </div>
+        </section>
 
         <Button
           type="submit"
-          className="w-full"
+          size="lg"
+          className="w-full lg:h-9"
           disabled={pending}
           aria-busy={pending}
         >
-          {pending ? "Creating account…" : "Create patient account"}
+          {pending
+            ? stage === "uploading"
+              ? "Uploading image…"
+              : "Creating account…"
+            : "Create patient account"}
         </Button>
       </form>
     </AuthCard>

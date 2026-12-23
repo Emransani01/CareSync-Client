@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { AuthCard } from "@/components/auth/auth-card";
@@ -11,6 +12,7 @@ import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useAuth } from "@/components/providers/auth-provider";
 import { LoadingState } from "@/components/shared/loading-state";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
@@ -78,32 +80,24 @@ export function LoginForm() {
 
   return (
     <AuthCard
-      title="Welcome back"
-      description="Sign in to manage appointments, consultations, and your CareSync profile."
+      eyebrow="Welcome back"
+      title="Sign in to CareSync"
+      description="Access your appointments, consultations, prescriptions, and care profile in one secure place."
+      badge={<Badge variant="soft">Patient · Doctor · Admin</Badge>}
+      variant="plain"
       footer={
-        <div className="space-y-2">
-          <p>
-            New to CareSync?{" "}
-            <Link
-              href={withNextPath("/register/patient", nextPath)}
-              className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
-            >
-              Create a patient account
-            </Link>
-          </p>
-          <p>
-            A doctor or clinic?{" "}
-            <Link
-              href={withNextPath("/register/operator", nextPath)}
-              className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
-            >
-              Register as an operator
-            </Link>
-          </p>
-        </div>
+        <p className="text-center">
+          <span className="text-slate-500">Not a member?</span>{" "}
+          <Link
+            href={withNextPath("/register/patient", nextPath)}
+            className="font-semibold text-emerald-700 underline-offset-4 hover:underline focus-visible:rounded focus-visible:ring-4 focus-visible:ring-emerald-500/20 focus-visible:outline-none"
+          >
+            Create New Account
+          </Link>
+        </p>
       }
     >
-      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-5">
         {formError ? (
           <p
             role="alert"
@@ -154,6 +148,7 @@ export function LoginForm() {
 
         <Button
           type="submit"
+          size="lg"
           className="w-full"
           disabled={pending}
           aria-busy={pending}
@@ -165,11 +160,15 @@ export function LoginForm() {
       <div className="my-5 flex items-center gap-3" aria-hidden="true">
         <span className="h-px flex-1 bg-slate-200" />
         <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-          or
+          or continue with
         </span>
         <span className="h-px flex-1 bg-slate-200" />
       </div>
       <GoogleAuthButton nextPath={nextPath} disabled={pending} />
+      <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
+        <ShieldCheck aria-hidden="true" className="size-3.5 text-emerald-600" />
+        Secure sign-in for patients, doctors, and administrators.
+      </p>
     </AuthCard>
   );
 }

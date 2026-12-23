@@ -93,6 +93,60 @@ export const patientRegistrationFormSchema = z
   .strict()
   .refine(passwordsMatch, passwordMismatch);
 
+const qualificationsField = z
+  .string()
+  .trim()
+  .max(2000, "Qualifications are too long.")
+  .optional()
+  .transform((value) => {
+    const text = value ?? "";
+    return text.length === 0
+      ? []
+      : text
+          .split(",")
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0);
+  })
+  .pipe(
+    z
+      .array(z.string().min(1).max(200))
+      .max(20, "At most 20 qualifications are allowed.")
+      .refine(
+        (value) => new Set(value).size === value.length,
+        "Qualifications must not contain duplicates.",
+      ),
+  );
+
+const experienceYearsField = z
+  .string()
+  .trim()
+  .optional()
+  .refine(
+    (value) =>
+      value === undefined || value.length === 0 || /^\d+$/.test(value),
+    "Years of experience must be a whole number.",
+  )
+  .transform((value) =>
+    value === undefined || value.length === 0 ? undefined : Number(value),
+  )
+  .pipe(
+    z
+      .number()
+      .int()
+      .min(0, "Years of experience must not be negative.")
+      .max(80, "Years of experience must be at most 80.")
+      .optional(),
+  );
+
+const bioField = z
+  .string()
+  .trim()
+  .max(2000, "Bio is too long.")
+  .optional()
+  .transform((value) =>
+    value !== undefined && value.length > 0 ? value : undefined,
+  );
+
 export const operatorRegistrationFormSchema = z
   .object({
     ...registrationBase,
@@ -105,6 +159,9 @@ export const operatorRegistrationFormSchema = z
       .string()
       .trim()
       .regex(OBJECT_ID_PATTERN, "Select a department."),
+    qualifications: qualificationsField,
+    experienceYears: experienceYearsField,
+    bio: bioField,
   })
   .strict()
   .refine(passwordsMatch, passwordMismatch);

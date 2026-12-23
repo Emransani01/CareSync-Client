@@ -209,13 +209,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /**
    * Google sign-in without a server redirect back to the client: open the
-   * server OAuth flow in a popup, wait for the rotated CSRF cookie, then use the
-   * newly issued refresh cookie to restore the session in this tab.
+   * server OAuth flow in a popup, wait for the callback completion signal (or
+   * the rotated CSRF cookie as a fallback), then use the newly issued refresh
+   * cookie to restore the session in this tab.
    */
   const loginWithGoogle = useCallback(async (): Promise<PublicUser | null> => {
     if (typeof window === "undefined") {
       return null;
     }
+    const expectedServerOrigin = new URL(googleAuthorizationUrl()).origin;
     const initialCsrf = readCookie(CSRF_COOKIE_NAME);
     const popup = window.open(
       googleAuthorizationUrl(),
@@ -236,14 +238,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let settled = false;
       let claiming = false;
 
+      const cleanup = () => {
+        if (timer.id !== undefined) {
+          window.clearInterval(timer.id);
+          timer.id = undefined;
+        }
+        window.removeEventListener("message", onMessage);
+      };
+
       const finish = (user: PublicUser | null) => {
         if (settled) {
           return;
         }
         settled = true;
-        if (timer.id !== undefined) {
-          window.clearInterval(timer.id);
-        }
+        cleanup();
         try {
           popup.close();
         } catch {
@@ -252,18 +260,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resolve(user);
       };
 
+      const claimSession = () => {
+        if (settled || claiming) {
+          return;
+        }
+        claiming = true;
+        void refresh().then(
+          (user) => finish(user),
+          () => finish(null),
+        );
+      };
+
+      const onMessage = (event: MessageEvent<unknown>) => {
+        if (settled) {
+          return;
+        }
+        // Strict origin + source validation: only accept messages from the
+        // configured API origin and the popup we opened.
+        if (event.origin !== expectedServerOrigin || event.source !== popup) {
+          return;
+        }
+        const data = event.data;
+        if (!data || typeof data !== "object") {
+          return;
+        }
+        const payload = data as { type?: unknown; ok?: unknown };
+        if (payload.type !== "caresync:google-oauth") {
+          return;
+        }
+        if (payload.ok === true) {
+          claimSession();
+          return;
+        }
+        if (payload.ok === false) {
+          finish(null);
+        }
+      };
+
+      window.addEventListener("message", onMessage);
+
       timer.id = window.setInterval(() => {
         if (Date.now() - startedAt > 5 * 60 * 1000) {
           finish(null);
           return;
         }
         const csrf = readCookie(CSRF_COOKIE_NAME);
+        // Fallback for environments where postMessage is unavailable but the
+        // callback cookies were stored (scoped Lax on the Google callback).
         if (!claiming && csrf && csrf !== initialCsrf) {
-          claiming = true;
-          if (timer.id !== undefined) {
-            window.clearInterval(timer.id);
-          }
-          void refresh().then((user) => finish(user));
+          claimSession();
           return;
         }
         if (popup.closed) {
@@ -310,7 +355,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const uploadAvatar = useCallback(
     async (file: File): Promise<string> => {
-      if (!session) {
+      // The ref is updated synchronously on registration/login, so an upload
+      // immediately after account creation (before React re-renders) works.
+      const accessToken = accessTokenRef.current;
+      if (!accessToken) {
         throw new ApiError(
           401,
           "AUTH_REQUIRED",
@@ -344,7 +392,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           mimeType: file.type as ProfileImageMimeType,
           contentBase64: btoa(binary),
         },
-        session.accessToken,
+        accessToken,
       );
       setSession((previous) =>
         previous
@@ -353,7 +401,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
       return avatarUrl;
     },
-    [session],
+    [],
   );
 
   const hasRole = useCallback(

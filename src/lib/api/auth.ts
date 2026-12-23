@@ -78,6 +78,9 @@ export interface OperatorRegistrationInput extends PatientRegistrationInput {
   licenseNumber: string;
   departmentId: string;
   clinicIds?: string[];
+  qualifications?: string[];
+  experienceYears?: number;
+  bio?: string;
 }
 
 export async function login(
