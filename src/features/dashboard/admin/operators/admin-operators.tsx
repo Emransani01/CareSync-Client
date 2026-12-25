@@ -5,12 +5,14 @@ import Link from "next/link";
 import { ArrowRight, Stethoscope } from "lucide-react";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { ListSkeleton } from "@/components/shared/loading-skeletons";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
   listOperatorsForAdmin,
+  type BmdcConfirmationStatus,
   type VerificationStatus,
 } from "@/lib/api/admin-operators";
 import { formatDateTime } from "@/lib/format";
@@ -19,11 +21,29 @@ import { useAuthorizedRequest } from "@/lib/hooks/use-authorized-request";
 import { DashboardPageHeader } from "../../components/dashboard-page-header";
 import { DashboardPagination } from "../../components/dashboard-pagination";
 
+function bmdcStatusLabel(status: BmdcConfirmationStatus): string {
+  switch (status) {
+    case "pending":
+      return "Pending review";
+    case "internally_reviewed":
+      return "Internal review only";
+    case "officially_confirmed":
+      return "Evidence confirmed by CareSync";
+    case "rejected":
+      return "Evidence rejected";
+    default:
+      return "Not submitted";
+  }
+}
+
 /** Admin doctor directory with verification/account filters. */
 export function AdminOperators() {
   const authorized = useAuthorizedRequest();
   const [verificationStatus, setVerificationStatus] = useState<
     "all" | VerificationStatus
+  >("all");
+  const [bmdcConfirmationStatus, setBmdcConfirmationStatus] = useState<
+    "all" | BmdcConfirmationStatus
   >("all");
   const [accountStatus, setAccountStatus] = useState<
     "all" | "active" | "suspended"
@@ -38,6 +58,9 @@ export function AdminOperators() {
             ...(verificationStatus !== "all"
               ? { verificationStatus }
               : {}),
+            ...(bmdcConfirmationStatus !== "all"
+              ? { bmdcConfirmationStatus }
+              : {}),
             ...(accountStatus !== "all" ? { accountStatus } : {}),
             page,
             limit: 10,
@@ -46,7 +69,7 @@ export function AdminOperators() {
           { signal },
         ),
       ),
-    [authorized, verificationStatus, accountStatus, page],
+    [authorized, verificationStatus, bmdcConfirmationStatus, accountStatus, page],
   );
   const resource = useApiResource(loader);
 
@@ -83,6 +106,28 @@ export function AdminOperators() {
           </Select>
         </div>
         <div className="space-y-1.5">
+          <Label htmlFor="operator-bmdc-filter">BM&DC review</Label>
+          <Select
+            id="operator-bmdc-filter"
+            value={bmdcConfirmationStatus}
+            onChange={(event) => {
+              setBmdcConfirmationStatus(
+                event.target.value as "all" | BmdcConfirmationStatus,
+              );
+              setPage(1);
+            }}
+          >
+            <option value="all">All BM&DC states</option>
+            <option value="not_submitted">Not submitted</option>
+            <option value="pending">Pending</option>
+            <option value="internally_reviewed">Internally reviewed</option>
+            <option value="officially_confirmed">
+              Authoritative evidence confirmed
+            </option>
+            <option value="rejected">Rejected</option>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
           <Label htmlFor="operator-account-filter">Account</Label>
           <Select
             id="operator-account-filter"
@@ -110,6 +155,9 @@ export function AdminOperators() {
         emptyTitle="No operators match these filters"
         emptyDescription="Try another verification or account state."
         onRetry={resource.reload}
+        skeleton={<ListSkeleton label="Loading operators…" count={4} />}
+        isRefreshing={resource.isRefreshing}
+        refreshingLabel="Updating operators…"
       >
         {resource.data ? (
           <>
@@ -148,6 +196,24 @@ export function AdminOperators() {
                       >
                         {operator.verificationStatus}
                       </Badge>
+                      <Badge
+                        variant="outline"
+                        className={
+                          operator.bmdcConfirmationStatus ===
+                          "officially_confirmed"
+                            ? "border-emerald-600/20 bg-emerald-50 text-emerald-800"
+                            : operator.bmdcConfirmationStatus === "rejected"
+                              ? "border-rose-600/20 bg-rose-50 text-rose-800"
+                              : "border-slate-200 bg-slate-50 text-slate-600"
+                        }
+                      >
+                        BM&DC: {bmdcStatusLabel(operator.bmdcConfirmationStatus)}
+                      </Badge>
+                      <Badge variant="outline">
+                        {operator.directoryRecordType === "demo"
+                          ? "Demo profile"
+                          : `Real listing · ${operator.directoryReviewStatus}`}
+                      </Badge>
                       <Badge variant="outline">
                         {operator.accountStatus}
                       </Badge>
@@ -171,6 +237,7 @@ export function AdminOperators() {
               hasPreviousPage={resource.data.pagination.hasPreviousPage}
               onChange={setPage}
               label="Operator pages"
+              loading={resource.isRefreshing}
             />
           </>
         ) : null}

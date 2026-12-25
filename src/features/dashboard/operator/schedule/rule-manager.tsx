@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -40,10 +40,16 @@ interface RuleManagerProps {
 export function RuleManager({ profile, rules, onChanged }: RuleManagerProps) {
   const authorized = useAuthorizedRequest();
   const [pending, setPending] = useState(false);
+  const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+  const deactivatingRef = useRef(false);
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
     const form = event.currentTarget;
     const formData = new FormData(form);
     const clinicId = String(formData.get("clinicId") ?? "");
@@ -80,6 +86,7 @@ export function RuleManager({ profile, rules, onChanged }: RuleManagerProps) {
       return;
     }
 
+    submittingRef.current = true;
     setPending(true);
     setError(null);
     try {
@@ -110,11 +117,17 @@ export function RuleManager({ profile, rules, onChanged }: RuleManagerProps) {
         description: message,
       });
     } finally {
+      submittingRef.current = false;
       setPending(false);
     }
   };
 
   const handleDeactivate = async (ruleId: string) => {
+    if (deactivatingRef.current) {
+      return;
+    }
+    deactivatingRef.current = true;
+    setDeactivatingId(ruleId);
     try {
       await authorized((token) =>
         deactivateMyAvailabilityRule(ruleId, token),
@@ -125,6 +138,9 @@ export function RuleManager({ profile, rules, onChanged }: RuleManagerProps) {
       toast.error("Availability window could not be deactivated", {
         description: errorMessageFor(caught),
       });
+    } finally {
+      deactivatingRef.current = false;
+      setDeactivatingId(null);
     }
   };
 
@@ -230,7 +246,7 @@ export function RuleManager({ profile, rules, onChanged }: RuleManagerProps) {
             />
           </div>
           <div className="sm:col-span-2">
-            <Button type="submit" disabled={pending} aria-busy={pending}>
+            <Button type="submit" loading={pending}>
               {pending ? "Creating…" : "Create availability window"}
             </Button>
           </div>
@@ -275,6 +291,7 @@ export function RuleManager({ profile, rules, onChanged }: RuleManagerProps) {
                       confirmLabel="Deactivate window"
                       description="Existing slots stay, but no new aligned slots can use this window."
                       variant="outline"
+                      loading={deactivatingId === rule.id}
                       onConfirm={() => void handleDeactivate(rule.id)}
                     />
                   </div>

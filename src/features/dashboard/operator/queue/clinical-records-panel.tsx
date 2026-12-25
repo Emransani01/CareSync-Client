@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { AsyncSection } from "@/components/shared/async-section";
@@ -34,6 +34,7 @@ export function ClinicalRecordsPanel({
 }: ClinicalRecordsPanelProps) {
   const authorized = useAuthorizedRequest();
   const [pending, setPending] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [recordType, setRecordType] =
     useState<ClinicalRecordType>("medical_history");
@@ -55,6 +56,9 @@ export function ClinicalRecordsPanel({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
     const form = event.currentTarget;
     const formData = new FormData(form);
     const title = String(formData.get("title") ?? "").trim();
@@ -72,6 +76,7 @@ export function ClinicalRecordsPanel({
       setError("A symptom log needs at least one symptom.");
       return;
     }
+    submittingRef.current = true;
     setPending(true);
     setError(null);
     try {
@@ -102,6 +107,7 @@ export function ClinicalRecordsPanel({
         description: message,
       });
     } finally {
+      submittingRef.current = false;
       setPending(false);
     }
   };
@@ -131,6 +137,8 @@ export function ClinicalRecordsPanel({
           emptyTitle="No clinical records yet"
           emptyDescription="Add a medical-history entry or symptom log below."
           onRetry={records.reload}
+          isRefreshing={records.isRefreshing}
+          refreshingLabel="Refreshing patient records…"
         >
           {records.data ? (
             <ul className="grid gap-2">
@@ -250,7 +258,7 @@ export function ClinicalRecordsPanel({
           </div>
         ) : null}
         <div>
-          <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
+          <Button type="submit" size="sm" loading={pending}>
             {pending ? "Adding…" : "Add clinical record"}
           </Button>
         </div>

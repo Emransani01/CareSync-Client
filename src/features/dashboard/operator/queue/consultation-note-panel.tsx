@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 
@@ -35,6 +35,8 @@ export function ConsultationNotePanel({
   const [pending, setPending] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+  const downloadingRef = useRef(false);
 
   const loader = useCallback(
     (signal: AbortSignal) =>
@@ -52,12 +54,16 @@ export function ConsultationNotePanel({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
     const form = event.currentTarget;
     const content = String(new FormData(form).get("content") ?? "").trim();
     if (!content) {
       setError("Write the consultation note before saving.");
       return;
     }
+    submittingRef.current = true;
     setPending(true);
     setError(null);
     try {
@@ -75,14 +81,16 @@ export function ConsultationNotePanel({
         description: message,
       });
     } finally {
+      submittingRef.current = false;
       setPending(false);
     }
   };
 
   const handleDownload = async () => {
-    if (!note) {
+    if (!note || downloadingRef.current) {
       return;
     }
+    downloadingRef.current = true;
     setDownloading(true);
     try {
       const text = await authorized((token) =>
@@ -95,6 +103,7 @@ export function ConsultationNotePanel({
         description: errorMessageFor(caught),
       });
     } finally {
+      downloadingRef.current = false;
       setDownloading(false);
     }
   };
@@ -121,6 +130,8 @@ export function ConsultationNotePanel({
           loadingLabel="Loading consultation note…"
           errorTitle="Consultation note could not be loaded"
           onRetry={notes.reload}
+          isRefreshing={notes.isRefreshing}
+          refreshingLabel="Refreshing consultation note…"
         >
           {note ? (
             <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
@@ -135,7 +146,7 @@ export function ConsultationNotePanel({
                 variant="outline"
                 size="sm"
                 className="mt-2"
-                disabled={downloading}
+                loading={downloading}
                 onClick={() => void handleDownload()}
               >
                 <Download aria-hidden="true" />
@@ -176,7 +187,7 @@ export function ConsultationNotePanel({
             defaultValue={note?.content ?? ""}
             placeholder="Assessment, plan, and anything the patient should know."
           />
-          <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
+          <Button type="submit" size="sm" loading={pending}>
             {pending ? "Saving…" : note ? "Update note" : "Save note"}
           </Button>
         </form>

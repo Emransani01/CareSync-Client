@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -52,6 +52,7 @@ export function PrescriptionPanel({
 }: PrescriptionPanelProps) {
   const authorized = useAuthorizedRequest();
   const [pending, setPending] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<MedicationRow[]>([emptyRow(1)]);
   const [nextKey, setNextKey] = useState(2);
@@ -82,6 +83,9 @@ export function PrescriptionPanel({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
     const form = event.currentTarget;
     const formData = new FormData(form);
     const medications = rows
@@ -110,6 +114,7 @@ export function PrescriptionPanel({
       return;
     }
 
+    submittingRef.current = true;
     setPending(true);
     setError(null);
     try {
@@ -142,6 +147,7 @@ export function PrescriptionPanel({
         description: message,
       });
     } finally {
+      submittingRef.current = false;
       setPending(false);
     }
   };
@@ -173,6 +179,8 @@ export function PrescriptionPanel({
           emptyTitle="No prescriptions issued"
           emptyDescription="Issue a prescription during or after the consultation."
           onRetry={prescriptions.reload}
+          isRefreshing={prescriptions.isRefreshing}
+          refreshingLabel="Refreshing prescriptions…"
         >
           {prescriptions.data ? (
             <ul className="grid gap-2">
@@ -368,7 +376,7 @@ export function PrescriptionPanel({
           </div>
 
           <div>
-            <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
+            <Button type="submit" size="sm" loading={pending}>
               {pending ? "Issuing…" : "Issue prescription"}
             </Button>
           </div>

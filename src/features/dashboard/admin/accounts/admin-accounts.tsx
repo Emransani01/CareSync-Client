@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { TableSkeleton } from "@/components/shared/loading-skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -32,11 +33,16 @@ function AccountRow({
 }) {
   const authorized = useAuthorizedRequest();
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [nextRole, setNextRole] = useState<"patient" | "operator">(
     account.role === "operator" ? "operator" : "patient",
   );
 
   const run = async (operation: (token: string) => Promise<unknown>, message: string) => {
+    if (busyRef.current) {
+      return;
+    }
+    busyRef.current = true;
     setBusy(true);
     try {
       await authorized(operation);
@@ -47,6 +53,7 @@ function AccountRow({
         description: errorMessageFor(caught),
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -108,7 +115,8 @@ function AccountRow({
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy || nextRole === account.role}
+            loading={busy}
+            disabled={nextRole === account.role}
             onClick={() =>
               void run(
                 (token) =>
@@ -125,7 +133,7 @@ function AccountRow({
               label="Suspend"
               confirmLabel="Suspend account"
               description="Active sessions are revoked and the user is blocked."
-              disabled={busy}
+              loading={busy}
               onConfirm={() =>
                 void run(
                   (token) => suspendAccount(account.id, "", token),
@@ -139,7 +147,7 @@ function AccountRow({
               confirmLabel="Reactivate account"
               description="The user regains access with their existing role."
               variant="default"
-              disabled={busy}
+              loading={busy}
               onConfirm={() =>
                 void run(
                   (token) => reactivateAccount(account.id, "", token),
@@ -154,7 +162,7 @@ function AccountRow({
             confirmLabel="Revoke sessions"
             description="Every refresh session for this account is revoked."
             variant="outline"
-            disabled={busy}
+            loading={busy}
             onConfirm={() =>
               void run(async (token) => {
                 const result = await revokeAccountSessions(
@@ -260,6 +268,9 @@ export function AdminAccounts() {
         emptyTitle="No accounts match these filters"
         emptyDescription="Try another role or status."
         onRetry={resource.reload}
+        skeleton={<TableSkeleton label="Loading accounts…" columns={3} />}
+        isRefreshing={resource.isRefreshing}
+        refreshingLabel="Updating accounts…"
       >
         {resource.data ? (
           <>
@@ -281,6 +292,7 @@ export function AdminAccounts() {
               hasPreviousPage={resource.data.pagination.hasPreviousPage}
               onChange={setPage}
               label="Account pages"
+              loading={resource.isRefreshing}
             />
           </>
         ) : null}

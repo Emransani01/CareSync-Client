@@ -1,8 +1,10 @@
 import {
   BarChart3,
+  Building2,
   CalendarClock,
   CalendarDays,
   CreditCard,
+  Hospital,
   LayoutDashboard,
   ReceiptText,
   ShieldCheck,
@@ -59,6 +61,12 @@ const OPERATOR_NAV: readonly DashboardNavItem[] = [
     description: "Availability windows and consultation slots",
   },
   {
+    label: "My clinics",
+    href: "/dashboard/operator/clinics",
+    icon: Building2,
+    description: "Clinic affiliations and visibility",
+  },
+  {
     label: "Patient queue",
     href: "/dashboard/operator/queue",
     icon: UsersRound,
@@ -86,10 +94,34 @@ const ADMIN_NAV: readonly DashboardNavItem[] = [
     description: "Applications, verification, and account status",
   },
   {
+    label: "Directory import",
+    href: "/dashboard/admin/doctor-directory-import",
+    icon: Stethoscope,
+    description: "Validate and import authorized directory data",
+  },
+  {
+    label: "Departments",
+    href: "/dashboard/admin/departments",
+    icon: Building2,
+    description: "Platform categories and availability",
+  },
+  {
+    label: "Clinics",
+    href: "/dashboard/admin/clinics",
+    icon: Hospital,
+    description: "Clinic directory, locations, and verification",
+  },
+  {
     label: "Accounts",
     href: "/dashboard/admin/accounts",
     icon: UserCog,
     description: "Users, roles, and suspensions",
+  },
+  {
+    label: "Appointments",
+    href: "/dashboard/admin/appointments",
+    icon: CalendarDays,
+    description: "All appointments, statuses, and filters",
   },
   {
     label: "Transactions",

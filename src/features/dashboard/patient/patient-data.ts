@@ -1,4 +1,5 @@
 import {
+  getMyAppointment,
   listMyAppointments,
   type AppointmentDto,
   type AppointmentListQuery,
@@ -8,7 +9,7 @@ import {
   type OperatorListItem,
 } from "@/lib/api/discovery";
 import {
-  listPaymentsForAppointment,
+  listMyPayments,
   type PaymentDto,
 } from "@/lib/api/payments";
 import type { ApiPagination } from "@/lib/api/pagination";
@@ -65,28 +66,42 @@ export async function loadAppointmentsWithOperators(
   };
 }
 
+export interface PatientPaymentHistoryPage {
+  items: PaymentWithContext[];
+  pagination: ApiPagination;
+}
+
 /**
- * There is no global patient-payment endpoint, so payment history is assembled
- * from the patient's own appointments and each appointment's payment list.
+ * Loads one Server-paginated payment-history page and resolves the appointment
+ * context needed for each receipt. Both endpoints enforce patient ownership
+ * from the bearer token.
  */
-export async function loadPaymentsForAppointments(
-  appointments: readonly AppointmentDto[],
+export async function loadPatientPaymentHistoryPage(
+  page: number,
+  limit: number,
   accessToken: string,
   signal: AbortSignal,
-): Promise<PaymentWithContext[]> {
-  const grouped = await Promise.all(
-    appointments.map(async (appointment) => {
-      const payments = await listPaymentsForAppointment(
-        appointment.id,
-        accessToken,
-        { signal },
-      );
-      return payments.map((payment) => ({ payment, appointment }));
-    }),
+): Promise<PatientPaymentHistoryPage> {
+  const result = await listMyPayments({ page, limit }, accessToken, { signal });
+  const appointmentIds = [
+    ...new Set(result.items.map((payment) => payment.appointmentId)),
+  ];
+  const appointments = await Promise.all(
+    appointmentIds.map((appointmentId) =>
+      getMyAppointment(appointmentId, accessToken, { signal }),
+    ),
   );
-  return grouped
-    .flat()
-    .sort((left, right) =>
-      right.payment.createdAt.localeCompare(left.payment.createdAt),
-    );
+  const appointmentsById = new Map(
+    appointments.map((appointment) => [appointment.id, appointment]),
+  );
+  return {
+    items: result.items.map((payment) => {
+      const appointment = appointmentsById.get(payment.appointmentId);
+      if (!appointment) {
+        throw new Error("A payment's appointment details could not be loaded.");
+      }
+      return { payment, appointment };
+    }),
+    pagination: result.pagination,
+  };
 }

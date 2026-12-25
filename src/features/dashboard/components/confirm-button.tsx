@@ -12,6 +12,8 @@ interface ConfirmButtonProps {
   variant?: ButtonProps["variant"];
   size?: ButtonProps["size"];
   disabled?: boolean;
+  /** Shows a spinner on the confirm action while the parent's request runs. */
+  loading?: boolean;
   className?: string;
   onConfirm: () => void;
 }
@@ -27,6 +29,7 @@ export function ConfirmButton({
   variant = "destructive",
   size = "sm",
   disabled = false,
+  loading = false,
   className,
   onConfirm,
 }: ConfirmButtonProps) {
@@ -39,7 +42,8 @@ export function ConfirmButton({
         variant={variant}
         size={size}
         className={className}
-        disabled={disabled}
+        disabled={disabled || loading}
+        loading={loading}
         onClick={() => setConfirming(true)}
       >
         {label}
@@ -62,8 +66,12 @@ export function ConfirmButton({
           type="button"
           variant={variant}
           size="sm"
-          disabled={disabled}
+          disabled={disabled || loading}
+          loading={loading}
           onClick={() => {
+            if (disabled || loading) {
+              return;
+            }
             setConfirming(false);
             onConfirm();
           }}
@@ -74,6 +82,7 @@ export function ConfirmButton({
           type="button"
           variant="outline"
           size="sm"
+          disabled={loading}
           onClick={() => setConfirming(false)}
         >
           Cancel

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/components/providers/auth-provider";
-import { LoadingState } from "@/components/shared/loading-state";
+import { FullPageLoading } from "@/components/shared/loading-state";
 import { dashboardPathForRole } from "@/lib/auth/roles";
 
 /** Sends an authenticated user from `/dashboard` to their role dashboard. */
@@ -18,5 +18,11 @@ export function DashboardRedirect() {
     }
   }, [user, router]);
 
-  return <LoadingState label="Opening your dashboard…" className="py-24" />;
+  return (
+    <FullPageLoading
+      label="Opening your dashboard…"
+      description="Taking you to the right workspace for your account."
+      className="py-24"
+    />
+  );
 }

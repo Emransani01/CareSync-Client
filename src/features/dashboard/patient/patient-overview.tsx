@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { CalendarCheck2, CalendarDays, Clock, XCircle } from "lucide-react";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { StatGridSkeleton } from "@/components/shared/loading-skeletons";
 import { ButtonLink } from "@/components/ui/button";
 import { useApiResource } from "@/lib/hooks/use-api-resource";
 import { useAuthorizedRequest } from "@/lib/hooks/use-authorized-request";
@@ -63,6 +64,9 @@ export function PatientOverview() {
         loadingLabel="Loading your care summary…"
         errorTitle="Your care summary could not be loaded"
         onRetry={resource.reload}
+        skeleton={<StatGridSkeleton label="Loading your care summary…" />}
+        isRefreshing={resource.isRefreshing}
+        refreshingLabel="Refreshing your care summary…"
       >
         <div className="space-y-6">
           <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

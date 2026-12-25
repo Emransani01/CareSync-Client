@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { ListSkeleton } from "@/components/shared/loading-skeletons";
 import { useApiResource } from "@/lib/hooks/use-api-resource";
 import { useAuthorizedRequest } from "@/lib/hooks/use-authorized-request";
 import type { AppointmentStatus } from "@/lib/api/appointments";
@@ -88,6 +89,9 @@ export function PatientAppointments() {
         emptyTitle="No appointments in this view"
         emptyDescription="Try another status filter or book a consultation with a verified specialist."
         onRetry={resource.reload}
+        skeleton={<ListSkeleton label="Loading your appointments…" />}
+        isRefreshing={resource.isRefreshing}
+        refreshingLabel="Updating appointments…"
       >
         {resource.data ? (
           <>
@@ -106,6 +110,7 @@ export function PatientAppointments() {
               hasPreviousPage={resource.data.pagination.hasPreviousPage}
               onChange={setPage}
               label="Appointment pages"
+              loading={resource.isRefreshing}
             />
           </>
         ) : null}

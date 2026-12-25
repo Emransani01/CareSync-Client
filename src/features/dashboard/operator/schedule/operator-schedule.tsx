@@ -49,6 +49,8 @@ export function OperatorSchedule() {
         loadingLabel="Loading your operator profile…"
         errorTitle="Operator profile could not be loaded"
         onRetry={profile.reload}
+        isRefreshing={profile.isRefreshing}
+        refreshingLabel="Refreshing operator profile…"
       >
         {profile.data ? (
           <div className="space-y-6">
@@ -91,6 +93,8 @@ export function OperatorSchedule() {
               loadingLabel="Loading availability windows…"
               errorTitle="Availability windows could not be loaded"
               onRetry={rules.reload}
+              isRefreshing={rules.isRefreshing}
+              refreshingLabel="Refreshing availability windows…"
             >
               {rules.data ? (
                 <div className="space-y-6">

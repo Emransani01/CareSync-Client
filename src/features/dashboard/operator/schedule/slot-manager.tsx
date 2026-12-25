@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -61,9 +61,13 @@ function SlotEditForm({
   const [feeTaka, setFeeTaka] = useState(String(slot.feePoisha / 100));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (savingRef.current) {
+      return;
+    }
     const startsAt = dhakaDateTimeToIso(date, startTime);
     const endsAt = dhakaDateTimeToIso(date, endTime);
     const fee = Number(feeTaka);
@@ -79,6 +83,7 @@ function SlotEditForm({
       setError("Enter a valid consultation fee.");
       return;
     }
+    savingRef.current = true;
     setPending(true);
     setError(null);
     try {
@@ -96,6 +101,7 @@ function SlotEditForm({
       setError(message);
       toast.error("Slot could not be updated", { description: message });
     } finally {
+      savingRef.current = false;
       setPending(false);
     }
   };
@@ -182,7 +188,7 @@ function SlotEditForm({
         />
       </div>
       <div className="flex items-end gap-2">
-        <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
+        <Button type="submit" size="sm" loading={pending}>
           {pending ? "Saving…" : "Save slot"}
         </Button>
         <Button
@@ -212,6 +218,8 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
   const [page, setPage] = useState(1);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const createRef = useRef(false);
+  const busyRef = useRef(false);
 
   const [mode, setMode] = useState<ConsultationMode>("online");
   const [clinicId, setClinicId] = useState(profile.clinics[0]?.id ?? "");
@@ -266,6 +274,9 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (createRef.current) {
+      return;
+    }
     const startsAt = dhakaDateTimeToIso(date, startTime);
     const endsAt = dhakaDateTimeToIso(date, endTime);
     const fee = Number(feeTaka);
@@ -285,6 +296,7 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
       setCreateError("Enter a valid consultation fee.");
       return;
     }
+    createRef.current = true;
     setCreatePending(true);
     setCreateError(null);
     try {
@@ -310,6 +322,7 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
       setCreateError(message);
       toast.error("Slot could not be created", { description: message });
     } finally {
+      createRef.current = false;
       setCreatePending(false);
     }
   };
@@ -318,6 +331,10 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
     slot: Slot,
     nextStatus: "available" | "cancelled",
   ) => {
+    if (busyRef.current) {
+      return;
+    }
+    busyRef.current = true;
     setBusyId(slot.id);
     try {
       await authorized((token) =>
@@ -332,11 +349,16 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
         description: errorMessageFor(caught),
       });
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
   };
 
   const handleDelete = async (slot: Slot) => {
+    if (busyRef.current) {
+      return;
+    }
+    busyRef.current = true;
     setBusyId(slot.id);
     try {
       await authorized((token) => deleteMySlot(slot.id, token));
@@ -347,6 +369,7 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
         description: errorMessageFor(caught),
       });
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
   };
@@ -475,7 +498,7 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
           />
         </div>
         <div className="flex items-end">
-          <Button type="submit" disabled={createPending} aria-busy={createPending}>
+          <Button type="submit" loading={createPending}>
             {createPending ? "Creating…" : "Create slot"}
           </Button>
         </div>
@@ -534,6 +557,8 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
           emptyTitle="No slots in this view"
           emptyDescription="Create a slot from an active availability window or change the filters."
           onRetry={slots.reload}
+          isRefreshing={slots.isRefreshing}
+          refreshingLabel="Refreshing slots…"
         >
           {slots.data ? (
             <>
@@ -593,7 +618,7 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
                               type="button"
                               variant="outline"
                               size="sm"
-                              disabled={busyId === slot.id}
+                              loading={busyId === slot.id}
                               onClick={() =>
                                 void handleStatusChange(slot, "cancelled")
                               }
@@ -607,7 +632,7 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
                               type="button"
                               variant="outline"
                               size="sm"
-                              disabled={busyId === slot.id}
+                              loading={busyId === slot.id}
                               onClick={() =>
                                 void handleStatusChange(slot, "available")
                               }
@@ -644,6 +669,8 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
                 hasPreviousPage={slots.data.pagination.hasPreviousPage}
                 onChange={setPage}
                 label="Slot pages"
+                loading={slots.isRefreshing}
+                loadingLabel="Loading slots page…"
               />
             </>
           ) : null}

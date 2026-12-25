@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   CheckCircle2,
   Play,
@@ -73,6 +73,7 @@ export function OperatorQueue() {
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const busyRef = useRef(false);
 
   const loader = useCallback(
     (signal: AbortSignal) =>
@@ -90,6 +91,10 @@ export function OperatorQueue() {
     operation: (accessToken: string) => Promise<unknown>,
     successMessage: string,
   ) => {
+    if (busyRef.current) {
+      return;
+    }
+    busyRef.current = true;
     setBusyId(appointmentId);
     try {
       await authorized(operation);
@@ -100,6 +105,7 @@ export function OperatorQueue() {
         description: errorMessageFor(caught),
       });
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
   };
@@ -115,7 +121,7 @@ export function OperatorQueue() {
             type="button"
             variant="outline"
             onClick={queue.reload}
-            disabled={queue.isLoading}
+            loading={queue.isLoading}
           >
             <RefreshCw aria-hidden="true" />
             Refresh
@@ -155,6 +161,8 @@ export function OperatorQueue() {
         emptyTitle="No appointments in this queue"
         emptyDescription="No pending, confirmed, or in-progress appointments are scheduled for this date."
         onRetry={queue.reload}
+        isRefreshing={queue.isRefreshing && items.length > 0}
+        refreshingLabel="Refreshing today's patient queue…"
       >
         <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]">
           <ol aria-label="Scheduled patients" className="space-y-3">
@@ -213,10 +221,8 @@ export function OperatorQueue() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={
-                              busyId === item.id ||
-                              item.attendance === "present"
-                            }
+                            loading={busyId === item.id}
+                            disabled={item.attendance === "present"}
                             onClick={() =>
                               void runAction(
                                 item.id,
@@ -237,10 +243,8 @@ export function OperatorQueue() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={
-                              busyId === item.id ||
-                              item.attendance === "absent"
-                            }
+                            loading={busyId === item.id}
+                            disabled={item.attendance === "absent"}
                             onClick={() =>
                               void runAction(
                                 item.id,
@@ -265,7 +269,7 @@ export function OperatorQueue() {
                         <Button
                           type="button"
                           size="sm"
-                          disabled={busyId === item.id}
+                          loading={busyId === item.id}
                           onClick={() =>
                             void runAction(
                               item.id,
@@ -282,7 +286,7 @@ export function OperatorQueue() {
                         <Button
                           type="button"
                           size="sm"
-                          disabled={busyId === item.id}
+                          loading={busyId === item.id}
                           onClick={() =>
                             void runAction(
                               item.id,

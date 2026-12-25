@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 import { apiBlob, apiRequest } from "./client";
-import { operatorOwnProfileSchema } from "./operator-profile";
+import {
+  BMDC_CONFIRMATION_STATUSES,
+  operatorOwnProfileSchema,
+  type BmdcConfirmationStatus,
+  type BmdcEvidenceSource,
+  type BmdcEvidenceType,
+} from "./operator-profile";
 import { paginationSchema } from "./pagination";
 
 /**
@@ -17,11 +23,16 @@ export const VERIFICATION_STATUSES = [
 ] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
+export type { BmdcConfirmationStatus };
+
 const operatorAdminListItemSchema = z.object({
   userId: z.string(),
   name: z.string(),
   email: z.string(),
   verificationStatus: z.enum(VERIFICATION_STATUSES),
+  bmdcConfirmationStatus: z.enum(BMDC_CONFIRMATION_STATUSES),
+  directoryRecordType: z.enum(["demo", "real"]),
+  directoryReviewStatus: z.enum(["not_required", "pending", "approved", "rejected"]),
   accountStatus: z.enum(["active", "suspended"]),
   clinicCount: z.number().int(),
   createdAt: z.string(),
@@ -61,9 +72,29 @@ export const VERIFICATION_DOCUMENT_TYPES = [
   "government_id",
   "clinic_affiliation_proof",
   "other",
+  "bmdc_registration_certificate",
+  "bmdc_verification_letter",
+  "bmdc_official_portal_record",
 ] as const;
 export type VerificationDocumentType =
   (typeof VERIFICATION_DOCUMENT_TYPES)[number];
+
+export const BMDC_AUTHORITATIVE_DOCUMENT_TYPES = [
+  "bmdc_registration_certificate",
+  "bmdc_verification_letter",
+  "bmdc_official_portal_record",
+] as const satisfies readonly VerificationDocumentType[];
+
+export const BMDC_AUTHORITATIVE_EVIDENCE_SOURCES = [
+  "bmdc_official_document",
+  "bmdc_official_portal",
+] as const satisfies readonly BmdcEvidenceSource[];
+
+export const BMDC_AUTHORITATIVE_EVIDENCE_TYPES = [
+  "registration_certificate",
+  "verification_letter",
+  "official_portal_record",
+] as const satisfies readonly BmdcEvidenceType[];
 
 export const verificationDocumentSchema = z.object({
   id: z.string(),
@@ -116,6 +147,7 @@ const verificationDocumentResponseSchema = z.object({
 
 export interface OperatorAdminListQuery {
   verificationStatus?: VerificationStatus;
+  bmdcConfirmationStatus?: BmdcConfirmationStatus;
   accountStatus?: "active" | "suspended";
   page?: number;
   limit?: number;
@@ -125,6 +157,26 @@ export interface VerificationDecisionInput {
   decision: "verified" | "rejected";
   reason?: string;
   verificationDocumentIds?: string[];
+}
+
+export interface DirectoryReviewDecisionInput {
+  decision: "approved" | "rejected";
+  reason: string;
+  duplicateCheckCompleted?: boolean;
+}
+
+export interface ProfileProvenanceDecisionInput {
+  decision: "accepted" | "rejected" | "conflict" | "stale";
+  reason?: string;
+}
+
+export interface BmdcDecisionInput {
+  decision: "internally_reviewed" | "officially_confirmed" | "rejected";
+  evidenceSource: BmdcEvidenceSource;
+  evidenceType: BmdcEvidenceType;
+  verificationDocumentIds: string[];
+  reason?: string;
+  authoritativeEvidenceReviewed?: boolean;
 }
 
 function authHeaders(accessToken: string) {
@@ -175,6 +227,64 @@ export async function decideOperatorVerification(
         ...input,
         verificationDocumentIds: input.verificationDocumentIds ?? [],
       },
+      schema: operatorResponseSchema,
+      headers: authHeaders(accessToken),
+      ...(options.signal ? { signal: options.signal } : {}),
+    },
+  );
+  return response.data.operator;
+}
+
+export async function decideOperatorProfileProvenance(
+  operatorId: string,
+  sourceId: string,
+  input: ProfileProvenanceDecisionInput,
+  accessToken: string,
+): Promise<OperatorAdminProfile> {
+  const response = await apiRequest(
+    `/admin/operators/${encodeURIComponent(operatorId)}/provenance/${encodeURIComponent(sourceId)}`,
+    {
+      method: "PATCH",
+      body: input,
+      schema: operatorResponseSchema,
+      headers: authHeaders(accessToken),
+    },
+  );
+  return response.data.operator;
+}
+
+export async function decideOperatorDirectoryReview(
+  operatorId: string,
+  input: DirectoryReviewDecisionInput,
+  accessToken: string,
+): Promise<OperatorAdminProfile> {
+  const response = await apiRequest(
+    `/admin/operators/${encodeURIComponent(operatorId)}/directory-review`,
+    {
+      method: "PATCH",
+      body: { duplicateCheckCompleted: false, ...input },
+      schema: operatorResponseSchema,
+      headers: authHeaders(accessToken),
+    },
+  );
+  return response.data.operator;
+}
+
+/**
+ * Admin BM&DC evidence decision. `officially_confirmed` records CareSync's
+ * review of authoritative BM&DC evidence, never an official BM&DC statement.
+ */
+export async function decideBmdcConfirmation(
+  operatorId: string,
+  input: BmdcDecisionInput,
+  accessToken: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<OperatorAdminProfile> {
+  const response = await apiRequest(
+    `/admin/operators/${encodeURIComponent(operatorId)}/bmdc/confirmation`,
+    {
+      method: "PATCH",
+      body: input,
       schema: operatorResponseSchema,
       headers: authHeaders(accessToken),
       ...(options.signal ? { signal: options.signal } : {}),
