@@ -8,12 +8,14 @@ import { Menu, X } from "lucide-react";
 
 import { Logo } from "@/components/shared/logo";
 import { siteConfig } from "@/config/site";
+import { useHomeNavigation } from "@/lib/hooks/use-home-navigation";
 import { cn } from "@/lib/utils";
 import { AuthActions } from "./auth-actions";
 import { MobileNav } from "./mobile-nav";
 
 export function Navbar() {
   const pathname = usePathname();
+  const handleHomeNavigation = useHomeNavigation();
   const [scrolled, setScrolled] = useState(false);
   // The menu is tied to the pathname it was opened on, so navigating (for
   // example with the browser back button) closes it without an extra effect.
@@ -45,7 +47,7 @@ export function Navbar() {
       )}
     >
       <div className="container-page flex h-18 items-center justify-between gap-4">
-        <Logo />
+        <Logo onClick={handleHomeNavigation} />
 
         <nav aria-label="Primary" className="hidden xl:block">
           <ul className="flex items-center gap-0.5">
@@ -59,6 +61,9 @@ export function Navbar() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onClick={
+                      item.href === "/" ? handleHomeNavigation : undefined
+                    }
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
                       "inline-flex items-center rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-4 focus-visible:ring-emerald-500/20 focus-visible:outline-none",

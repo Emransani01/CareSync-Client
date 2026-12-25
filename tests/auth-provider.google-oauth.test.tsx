@@ -76,8 +76,51 @@ async function renderHarness() {
 
 describe("AuthProvider Google popup flow", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("supports the same-origin proxy path for popup OAuth and refresh", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/api/v1");
+    const popup = { closed: false, close: vi.fn() } as unknown as Window;
+    const openSpy = vi.fn(() => popup);
+    vi.stubGlobal("open", openSpy);
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === `${window.location.origin}/api/v1/auth/refresh`) {
+        return authSuccessResponse("proxy-access-token");
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = await renderHarness();
+    await user.click(screen.getByRole("button", { name: "google" }));
+
+    expect(openSpy).toHaveBeenCalledWith(
+      "/api/v1/auth/google/start",
+      "caresync-google-oauth",
+      "popup=yes,width=520,height=680",
+    );
+
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin: window.location.origin,
+        source: popup,
+        data: { type: "caresync:google-oauth", ok: true, mode: "login" },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("status")).toHaveTextContent("authenticated");
+    });
+    expect(screen.getByTestId("token")).toHaveTextContent("proxy-access-token");
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${window.location.origin}/api/v1/auth/refresh`,
+      expect.objectContaining({ credentials: "include" }),
+    );
   });
 
   it("resolves session on trusted postMessage from the opened popup", async () => {

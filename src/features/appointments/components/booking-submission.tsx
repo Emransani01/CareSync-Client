@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
-import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -285,17 +285,10 @@ export function BookingSubmission({
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button
             type="submit"
-            disabled={submitting || paymentMethod === ""}
-            aria-busy={submitting}
+            disabled={paymentMethod === ""}
+            loading={submitting}
           >
-            {submitting ? (
-              <>
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
-                Booking appointment…
-              </>
-            ) : (
-              "Book appointment"
-            )}
+            {submitting ? "Booking appointment…" : "Book appointment"}
           </Button>
           {paymentMethod === "" ? (
             <p className="text-xs text-slate-500">

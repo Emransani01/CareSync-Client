@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import {
   BadgeCheck,
   Compass,
-  HeartHandshake,
   Lock,
   ShieldCheck,
   Siren,
@@ -19,35 +18,8 @@ import { NetworkClinics } from "@/features/about/components/network-clinics";
 export const metadata: Metadata = {
   title: "About Us",
   description:
-    "CareSync's vision, mission, advisory roles, network clinics, and clinical standards.",
+    "CareSync's vision, mission, advisory team status, network clinics, and clinical standards.",
 };
-
-const ADVISORY_ROLES = [
-  {
-    title: "Cardiology advisory",
-    description:
-      "Reviews cardiac triage language, urgency guidance, and specialist-routing accuracy.",
-    icon: HeartHandshake,
-  },
-  {
-    title: "Primary care advisory",
-    description:
-      "Reviews general-medicine guidance, patient safety, and referral appropriateness.",
-    icon: Stethoscope,
-  },
-  {
-    title: "Patient safety and ethics advisory",
-    description:
-      "Reviews privacy, consent, emergency escalation, and responsible AI behavior.",
-    icon: ShieldCheck,
-  },
-  {
-    title: "Digital health engineering advisory",
-    description:
-      "Reviews secure data handling, access control, and clinical-system reliability.",
-    icon: Lock,
-  },
-] as const;
 
 const CLINICAL_STANDARDS = [
   {
@@ -173,40 +145,28 @@ export default function AboutPage() {
         >
           <div className="container-page">
             <p className="text-xs font-semibold tracking-[0.18em] text-emerald-700 uppercase">
-              Healthcare advisory
+              Healthcare advisory team
             </p>
             <h2
               id="advisory-heading"
               className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-slate-900"
             >
-              Clinical oversight by role
+              Advisory team information
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-              CareSync&apos;s product and safety decisions are reviewed across
-              clinical disciplines. Named advisors are published only after
-              verification and consent.
-            </p>
-            <p className="mt-4 inline-flex rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
-              Illustrative advisory roles — not named individuals.
-            </p>
-            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {ADVISORY_ROLES.map((role) => (
-                <li
-                  key={role.title}
-                  className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-soft"
-                >
-                  <span className="inline-flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                    <role.icon aria-hidden="true" className="size-5" />
-                  </span>
-                  <h3 className="mt-4 font-heading text-base font-bold text-slate-900">
-                    {role.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                    {role.description}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-8 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-soft sm:p-8">
+              <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/10">
+                <Users aria-hidden="true" className="size-6" />
+              </span>
+              <h3 className="mt-5 font-heading text-xl font-bold text-slate-900">
+                Advisory team information will be published after verification
+              </h3>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+                CareSync does not publish illustrative or unverified advisor
+                profiles. Named advisors, their qualifications, and their areas
+                of review will appear here only after their credentials and
+                consent have been verified.
+              </p>
+            </div>
           </div>
         </section>
 

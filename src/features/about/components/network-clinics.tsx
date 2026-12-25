@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { MapPin } from "lucide-react";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { CardGridSkeleton } from "@/components/shared/loading-skeletons";
 import { Badge } from "@/components/ui/badge";
 import { fetchClinics } from "@/lib/api/discovery";
 import { useApiResource } from "@/lib/hooks/use-api-resource";
@@ -30,6 +31,9 @@ export function NetworkClinics() {
       emptyTitle="No verified clinics are listed yet"
       emptyDescription="Verified CareSync clinics will appear here once they are added to the directory."
       onRetry={resource.reload}
+      skeleton={<CardGridSkeleton label="Loading network clinics…" count={6} />}
+      isRefreshing={resource.isRefreshing}
+      refreshingLabel="Refreshing network clinics…"
     >
       {resource.data ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, BadgeCheck, CalendarPlus, MapPin } from "lucide-react";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { DetailSkeleton } from "@/components/shared/loading-skeletons";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -37,6 +38,9 @@ export function DoctorProfile({ operatorId }: { operatorId: string }) {
           loadingLabel="Loading specialist profile…"
           errorTitle="Specialist profile could not be loaded"
           onRetry={resource.reload}
+          skeleton={<DetailSkeleton label="Loading specialist profile…" />}
+          isRefreshing={resource.isRefreshing}
+          refreshingLabel="Refreshing specialist profile…"
         >
           {resource.data ? (
             <article className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -167,6 +171,9 @@ export function DoctorProfile({ operatorId }: { operatorId: string }) {
                             <span className="font-semibold">{clinic.name}</span>
                             <span className="block text-xs text-slate-500">
                               {clinic.address}, {clinic.city}
+                              {clinic.upazila ? `, ${clinic.upazila}` : ""}
+                              {clinic.district ? `, ${clinic.district}` : ""}
+                              {clinic.division ? `, ${clinic.division}` : ""}
                             </span>
                           </span>
                         </li>

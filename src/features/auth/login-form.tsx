@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
@@ -11,7 +11,7 @@ import { FormField } from "@/components/auth/form-field";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useAuth } from "@/components/providers/auth-provider";
-import { LoadingState } from "@/components/shared/loading-state";
+import { FullPageLoading } from "@/components/shared/loading-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get("next"));
+  const submittingRef = useRef(false);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -41,14 +42,27 @@ export function LoginForm() {
   }, [status, user, nextPath, router]);
 
   if (status === "loading") {
-    return <LoadingState label="Checking your session…" />;
+    return (
+      <FullPageLoading
+        label="Checking your session…"
+        description="Restoring your secure CareSync sign-in state."
+      />
+    );
   }
   if (user) {
-    return <LoadingState label="Redirecting…" />;
+    return (
+      <FullPageLoading
+        label="Redirecting…"
+        description="Opening your CareSync workspace."
+      />
+    );
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
     setFormError(null);
     setFieldErrors({});
     const formData = new FormData(event.currentTarget);
@@ -61,6 +75,7 @@ export function LoginForm() {
       return;
     }
 
+    submittingRef.current = true;
     setPending(true);
     try {
       const signedIn = await login(parsed.data);
@@ -74,6 +89,7 @@ export function LoginForm() {
       setFormError(message);
       toast.error("Sign-in failed", { description: message });
     } finally {
+      submittingRef.current = false;
       setPending(false);
     }
   };
@@ -150,8 +166,7 @@ export function LoginForm() {
           type="submit"
           size="lg"
           className="w-full"
-          disabled={pending}
-          aria-busy={pending}
+          loading={pending}
         >
           {pending ? "Signing in…" : "Sign in"}
         </Button>

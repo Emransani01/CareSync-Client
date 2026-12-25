@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -26,9 +26,14 @@ export function GoogleAuthButton({
 }: GoogleAuthButtonProps) {
   const { loginWithGoogle } = useAuth();
   const router = useRouter();
+  const pendingRef = useRef(false);
   const [pending, setPending] = useState(false);
 
   const handleClick = async () => {
+    if (pendingRef.current || disabled) {
+      return;
+    }
+    pendingRef.current = true;
     setPending(true);
     try {
       const user = await loginWithGoogle();
@@ -45,6 +50,7 @@ export function GoogleAuthButton({
         description: errorMessageFor(error),
       });
     } finally {
+      pendingRef.current = false;
       setPending(false);
     }
   };
@@ -56,8 +62,8 @@ export function GoogleAuthButton({
       size="lg"
       className="w-full"
       onClick={() => void handleClick()}
-      disabled={disabled || pending}
-      aria-busy={pending}
+      disabled={disabled}
+      loading={pending}
     >
       <GoogleIcon className="size-4" />
       {pending ? "Connecting to Google…" : "Continue with Google"}

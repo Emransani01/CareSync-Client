@@ -36,4 +36,12 @@ describe("public navigation configuration", () => {
       expect(hrefs.has(required)).toBe(true);
     }
   });
+
+  it("keeps unverified support contact details as explicit placeholders", () => {
+    expect(siteConfig.supportContact).toEqual({
+      status: "pending_verification",
+      phone: null,
+      email: null,
+    });
+  });
 });

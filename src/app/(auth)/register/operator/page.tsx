@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { LoadingState } from "@/components/shared/loading-state";
+import { FullPageLoading } from "@/components/shared/loading-state";
 import { OperatorRegistrationForm } from "@/features/auth/operator-registration-form";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function OperatorRegistrationPage() {
   return (
-    <Suspense fallback={<LoadingState label="Loading registration…" />}>
+    <Suspense fallback={<FullPageLoading label="Loading registration…" />}>
       <OperatorRegistrationForm />
     </Suspense>
   );

@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { ChevronRight } from "lucide-react";
 
 import { siteConfig } from "@/config/site";
+import { useHomeNavigation } from "@/lib/hooks/use-home-navigation";
 import { AuthActions } from "./auth-actions";
 
 interface MobileNavProps {
@@ -16,6 +17,7 @@ const MENU_BUTTON_SELECTOR = "[aria-controls='mobile-navigation']";
 
 export function MobileNav({ onClose }: MobileNavProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const handleHomeNavigation = useHomeNavigation();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -67,7 +69,12 @@ export function MobileNav({ onClose }: MobileNavProps) {
             <li key={item.href}>
               <Link
                 href={item.href}
-                onClick={onClose}
+                onClick={() => {
+                  if (item.href === "/") {
+                    handleHomeNavigation();
+                  }
+                  onClose();
+                }}
                 className="flex items-center justify-between rounded-2xl px-4 py-3 text-base font-medium text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-800 focus-visible:bg-emerald-50 focus-visible:ring-4 focus-visible:ring-emerald-500/20 focus-visible:outline-none"
               >
                 {item.label}

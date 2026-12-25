@@ -21,3 +21,9 @@ demo content.
 Files were downloaded from the Unsplash image CDN with `fm=webp` and sized for
 the homepage layout. Replace them with verified, real profile photos before
 any real doctor is listed on the platform.
+
+## AI-generated original illustrations
+
+| File | Source | Type | External stock-image attribution |
+| --- | --- | --- | --- |
+| `wide_clean_flat_vector_illustration_on_a_light_mi.png` | Generated using OpenAI ChatGPT Image Generation | AI-generated original illustration | Not applicable |

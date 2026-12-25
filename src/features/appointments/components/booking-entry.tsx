@@ -3,7 +3,8 @@
 import { useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { LoadingState } from "@/components/shared/loading-state";
+import { DetailSkeleton } from "@/components/shared/loading-skeletons";
+import { InlineLoader } from "@/components/shared/loading-state";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
@@ -107,11 +108,17 @@ function BookingWorkspace({ operatorId }: { operatorId: string }) {
         </dd>
       </dl>
 
-      {operatorResource.status === "loading" ? (
-        <LoadingState
-          label="Loading specialist details…"
-          description="Checking that this specialist is available for booking."
-        />
+      {operatorResource.status === "loading" &&
+      !operatorResource.isRefreshing ? (
+        <div className="mt-6">
+          <DetailSkeleton label="Loading specialist details…" />
+        </div>
+      ) : null}
+
+      {operatorResource.isRefreshing ? (
+        <div className="mt-4">
+          <InlineLoader label="Refreshing specialist details…" />
+        </div>
       ) : null}
 
       {operatorResource.status === "error" ? (

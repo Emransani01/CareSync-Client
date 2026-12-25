@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/components/providers/auth-provider";
-import { LoadingState } from "@/components/shared/loading-state";
+import { FullPageLoading } from "@/components/shared/loading-state";
 import type { UserRole } from "@/lib/api/auth";
 import { dashboardPathForRole, loginPathFor } from "@/lib/auth/roles";
 
@@ -45,7 +45,7 @@ export function RequireAuth({ children, allowedRoles }: RequireAuthProps) {
 
   if (status === "loading") {
     return (
-      <LoadingState
+      <FullPageLoading
         label="Restoring your session…"
         description="Checking your secure sign-in state."
         className="py-24"
@@ -55,7 +55,7 @@ export function RequireAuth({ children, allowedRoles }: RequireAuthProps) {
 
   if (status !== "authenticated" || !user) {
     return (
-      <LoadingState
+      <FullPageLoading
         label="Redirecting to sign in…"
         className="py-24"
       />
@@ -64,7 +64,7 @@ export function RequireAuth({ children, allowedRoles }: RequireAuthProps) {
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return (
-      <LoadingState
+      <FullPageLoading
         label="Redirecting to your dashboard…"
         className="py-24"
       />

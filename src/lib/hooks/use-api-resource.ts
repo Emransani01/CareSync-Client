@@ -6,10 +6,19 @@ export type ApiResourceStatus = "loading" | "success" | "error";
 
 export interface ApiResourceResult<T> {
   status: ApiResourceStatus;
+  /**
+   * Resolved data. While a new loader/reload is in flight, the last successful
+   * data is retained so callers can keep content on screen and show an inline
+   * refreshing indicator instead of collapsing the layout.
+   */
   data: T | null;
   error: Error | null;
   isLoading: boolean;
   isError: boolean;
+  /** True while re-fetching with previous successful data still available. */
+  isRefreshing: boolean;
+  /** True on the first load (or after an error) when there is no data to show. */
+  isInitialLoading: boolean;
   reload: () => void;
 }
 
@@ -41,6 +50,9 @@ export function useApiResource<T>(
     const controller = new AbortController();
     loader(controller.signal).then(
       (data) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setState({ loader, reloadKey, data, error: null });
       },
       (error: unknown) => {
@@ -66,13 +78,21 @@ export function useApiResource<T>(
 
   const reload = useCallback(() => setReloadKey((value) => value + 1), []);
   const isCurrent = state.loader === loader && state.reloadKey === reloadKey;
+  // Failed states never masquerade as stale data; a successful previous result
+  // is kept only while the next request for a changed loader/reload is pending.
+  const staleData =
+    !isCurrent && state.error === null ? state.data : null;
+  const isRefreshing = !isCurrent && staleData !== null;
+  const isInitialLoading = !isCurrent && staleData === null;
 
   return {
     status: isCurrent ? (state.error ? "error" : "success") : "loading",
-    data: isCurrent ? state.data : null,
+    data: isCurrent ? state.data : staleData,
     error: isCurrent ? state.error : null,
     isLoading: !isCurrent,
     isError: isCurrent && state.error !== null,
+    isRefreshing,
+    isInitialLoading,
     reload,
   };
 }

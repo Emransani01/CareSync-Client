@@ -4,6 +4,7 @@ import { useCallback, useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin, Search, Stethoscope } from "lucide-react";
 
+import { InlineLoader } from "@/components/shared/loading-state";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -111,10 +112,26 @@ export function HeroSearch() {
         </Button>
       </form>
 
+      {options.isInitialLoading ? (
+        <div className="mt-3 px-1">
+          <InlineLoader label="Loading search filters…" />
+        </div>
+      ) : null}
+
       {options.isError ? (
-        <p className="mt-3 px-1 text-xs text-rose-600" role="status">
+        <p
+          className="mt-3 flex flex-wrap items-center gap-2 px-1 text-xs text-rose-600"
+          role="status"
+        >
           Search filters are temporarily unavailable. You can still browse all
           specialists.
+          <button
+            type="button"
+            onClick={options.reload}
+            className="font-semibold text-rose-700 underline underline-offset-2 hover:text-rose-800"
+          >
+            Retry
+          </button>
         </p>
       ) : null}
 

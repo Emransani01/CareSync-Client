@@ -6,6 +6,8 @@ import { Filter, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { CardGridSkeleton } from "@/components/shared/loading-skeletons";
+import { InlineLoader } from "@/components/shared/loading-state";
 import { OperatorCard } from "@/components/shared/operator-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +41,7 @@ interface CatalogPaginationProps {
   hasNextPage: boolean;
   hasPreviousPage: boolean;
   onChange: (page: number) => void;
+  loading?: boolean;
 }
 
 function CatalogPagination({
@@ -47,6 +50,7 @@ function CatalogPagination({
   hasNextPage,
   hasPreviousPage,
   onChange,
+  loading = false,
 }: CatalogPaginationProps) {
   if (totalPages <= 1) {
     return null;
@@ -54,13 +58,14 @@ function CatalogPagination({
   return (
     <nav
       aria-label="Specialist results pages"
+      aria-busy={loading || undefined}
       className="mt-8 flex flex-wrap items-center justify-center gap-3"
     >
       <Button
         type="button"
         variant="outline"
         size="sm"
-        disabled={!hasPreviousPage}
+        disabled={!hasPreviousPage || loading}
         onClick={() => onChange(page - 1)}
       >
         Previous
@@ -72,11 +77,12 @@ function CatalogPagination({
         type="button"
         variant="outline"
         size="sm"
-        disabled={!hasNextPage}
+        disabled={!hasNextPage || loading}
         onClick={() => onChange(page + 1)}
       >
         Next
       </Button>
+      {loading ? <InlineLoader label="Loading page…" /> : null}
     </nav>
   );
 }
@@ -98,6 +104,7 @@ function DoctorFilters({
   options,
   optionsLoading,
   optionsError,
+  onRetryOptions,
   onSubmit,
   onClear,
 }: {
@@ -105,6 +112,7 @@ function DoctorFilters({
   options: DoctorFilterOptions | null;
   optionsLoading: boolean;
   optionsError: boolean;
+  onRetryOptions: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClear: () => void;
 }) {
@@ -118,14 +126,7 @@ function DoctorFilters({
 
   const handleDivisionChange = (value: string) => {
     setDivision(value);
-    if (!district) {
-      return;
-    }
-    const nextDivision = divisions.find((item) => item.slug === value);
-    if (
-      nextDivision &&
-      !nextDivision.districts.some((item) => item.slug === district)
-    ) {
+    if (value !== division && district) {
       setDistrict("");
     }
   };
@@ -136,10 +137,15 @@ function DoctorFilters({
       onSubmit={onSubmit}
       className="h-fit rounded-3xl border border-slate-200/80 bg-white p-5 shadow-soft lg:sticky lg:top-24"
     >
-      <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-slate-900">
-        <Filter aria-hidden="true" className="size-4 text-emerald-600" />
-        Filters
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-slate-900">
+          <Filter aria-hidden="true" className="size-4 text-emerald-600" />
+          Filters
+        </h2>
+        {optionsLoading ? (
+          <InlineLoader label="Loading filter options…" />
+        ) : null}
+      </div>
 
       <div className="mt-5 space-y-4">
         <div className="space-y-1.5">
@@ -170,8 +176,15 @@ function DoctorFilters({
             ))}
           </Select>
           {optionsError ? (
-            <p className="text-xs text-rose-600">
+            <p className="flex flex-wrap items-center gap-2 text-xs text-rose-600">
               Filter options are unavailable right now.
+              <button
+                type="button"
+                onClick={onRetryOptions}
+                className="font-semibold text-rose-700 underline underline-offset-2 hover:text-rose-800"
+              >
+                Retry
+              </button>
             </p>
           ) : null}
         </div>
@@ -420,8 +433,9 @@ export function DoctorCatalog() {
         key={searchKey}
         current={current}
         options={filterOptions.data ?? null}
-        optionsLoading={filterOptions.isLoading}
+        optionsLoading={filterOptions.isInitialLoading}
         optionsError={filterOptions.isError}
+        onRetryOptions={filterOptions.reload}
         onSubmit={handleSubmit}
         onClear={() => navigate(DEFAULT_DOCTOR_SEARCH)}
       />
@@ -436,6 +450,20 @@ export function DoctorCatalog() {
           emptyTitle="No specialists match these filters"
           emptyDescription="Try clearing a filter or searching a different department or city."
           onRetry={doctors.reload}
+          skeleton={<CardGridSkeleton label="Finding specialists…" count={6} />}
+          isRefreshing={doctors.isRefreshing}
+          refreshingLabel="Updating specialist results…"
+          emptyAction={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(DEFAULT_DOCTOR_SEARCH)}
+            >
+              <RotateCcw aria-hidden="true" />
+              Reset filters
+            </Button>
+          }
         >
           {pagination ? (
             <p className="text-sm text-slate-500">
@@ -457,6 +485,7 @@ export function DoctorCatalog() {
               hasNextPage={pagination.hasNextPage}
               hasPreviousPage={pagination.hasPreviousPage}
               onChange={(page) => navigate({ ...current, page })}
+              loading={doctors.isRefreshing}
             />
           ) : null}
         </AsyncSection>

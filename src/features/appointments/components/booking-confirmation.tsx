@@ -1,12 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import {
-  CheckCircle2,
-  Clock,
-  LoaderCircle,
-  TriangleAlert,
-} from "lucide-react";
+import { CheckCircle2, Clock, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -230,17 +225,9 @@ export function BookingConfirmation({
           <Button
             type="button"
             onClick={() => void handlePayNow()}
-            disabled={paying}
-            aria-busy={paying}
+            loading={paying}
           >
-            {paying ? (
-              <>
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
-                Opening secure checkout…
-              </>
-            ) : (
-              "Pay now"
-            )}
+            {paying ? "Opening secure checkout…" : "Pay now"}
           </Button>
         ) : null}
         {settledPayment ? (

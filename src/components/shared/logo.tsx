@@ -7,16 +7,20 @@ interface LogoProps {
   className?: string;
   href?: string;
   showWordmark?: boolean;
+  /** Optional click handler forwarded to the brand link. */
+  onClick?: () => void;
 }
 
 export function Logo({
   className,
   href = "/",
   showWordmark = true,
+  onClick,
 }: LogoProps) {
   return (
     <Link
       href={href}
+      onClick={onClick}
       aria-label="CareSync — home"
       className={cn(
         "group inline-flex items-center gap-2.5 rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/25",

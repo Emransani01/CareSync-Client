@@ -25,13 +25,20 @@ export function AuthActions({
 
   if (status === "loading") {
     return (
-      <Skeleton
-        className={cn(
-          "h-10 rounded-full",
-          fullWidth ? "w-full" : "w-36",
-          className,
-        )}
-      />
+      <span
+        role="status"
+        aria-live="polite"
+        className={cn(fullWidth ? "block w-full" : "inline-flex")}
+      >
+        <span className="sr-only">Checking your session…</span>
+        <Skeleton
+          className={cn(
+            "h-10 rounded-full",
+            fullWidth ? "w-full" : "w-36",
+            className,
+          )}
+        />
+      </span>
     );
   }
 

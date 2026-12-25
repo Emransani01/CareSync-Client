@@ -3,6 +3,12 @@ export interface NavItem {
   href: string;
 }
 
+export interface SupportContactChannels {
+  status: "pending_verification" | "verified";
+  phone: string | null;
+  email: string | null;
+}
+
 /**
  * Public-site configuration. Only routes/anchors that actually resolve are
  * listed here. `/ai-assistant` is intentionally not linked until the dedicated
@@ -39,4 +45,15 @@ export const siteConfig = {
     "CareSync is a healthcare technology platform, not a medical provider. Information on this website — including content from CareSync AI — is for general informational purposes only and is not a substitute for professional medical advice, diagnosis, or treatment. Always consult a qualified healthcare professional about your health. In an emergency, contact your local emergency services immediately.",
   aiDisclaimer:
     "CareSync AI provides general health information and department suggestions only. It does not diagnose or treat medical conditions and is not a substitute for advice from a qualified healthcare professional. In an emergency, contact your local emergency services immediately.",
+  /**
+   * Public support contact channels. No verified CareSync support hotline or
+   * email is published in this repository yet, so these placeholders stay null
+   * until an authorized owner verifies the details. Never fill them with
+   * invented contact information.
+   */
+  supportContact: {
+    status: "pending_verification",
+    phone: null,
+    email: null,
+  } as SupportContactChannels,
 } as const;

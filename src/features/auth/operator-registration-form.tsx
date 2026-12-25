@@ -13,7 +13,7 @@ import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordRequirements } from "@/components/auth/password-requirements";
 import { RoleSwitch } from "@/components/auth/role-switch";
 import { useAuth } from "@/components/providers/auth-provider";
-import { LoadingState } from "@/components/shared/loading-state";
+import { FullPageLoading } from "@/components/shared/loading-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,10 +78,20 @@ export function OperatorRegistrationForm() {
   }, [departmentReloadKey]);
 
   if (status === "loading") {
-    return <LoadingState label="Checking your session…" />;
+    return (
+      <FullPageLoading
+        label="Checking your session…"
+        description="Restoring your secure CareSync sign-in state."
+      />
+    );
   }
   if (user) {
-    return <LoadingState label="Redirecting…" />;
+    return (
+      <FullPageLoading
+        label="Redirecting…"
+        description="Opening your CareSync workspace."
+      />
+    );
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -342,6 +352,11 @@ export function OperatorRegistrationForm() {
               <Select
                 id="operator-department"
                 name="departmentId"
+                aria-busy={
+                  departments === null && departmentError === null
+                    ? true
+                    : undefined
+                }
                 disabled={
                   pending ||
                   departments === null ||
@@ -521,8 +536,7 @@ export function OperatorRegistrationForm() {
           type="submit"
           size="lg"
           className="w-full lg:h-9"
-          disabled={pending}
-          aria-busy={pending}
+          loading={pending}
         >
           {pending
             ? stage === "uploading"

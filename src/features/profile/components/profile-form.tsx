@@ -32,6 +32,8 @@ import {
 export function ProfileForm() {
   const { user, updateProfile, uploadAvatar } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const savingRef = useRef(false);
+  const uploadingRef = useRef(false);
   const [name, setName] = useState(user?.name ?? "");
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [bio, setBio] = useState(user?.bio ?? "");
@@ -58,9 +60,10 @@ export function ProfileForm() {
     const file = event.target.files?.[0];
     // Allow selecting the same file again after a failed upload.
     event.target.value = "";
-    if (!file) {
+    if (!file || uploadingRef.current || savingRef.current) {
       return;
     }
+    uploadingRef.current = true;
     setUploading(true);
     try {
       const uploadedUrl = await uploadAvatar(file);
@@ -73,12 +76,16 @@ export function ProfileForm() {
         description: errorMessageFor(error),
       });
     } finally {
+      uploadingRef.current = false;
       setUploading(false);
     }
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (savingRef.current || uploadingRef.current) {
+      return;
+    }
     setFormError(null);
     setFieldErrors({});
     const parsed = profileFormSchema.safeParse({
@@ -92,6 +99,7 @@ export function ProfileForm() {
       return;
     }
 
+    savingRef.current = true;
     setPending(true);
     try {
       await updateProfile({
@@ -112,6 +120,7 @@ export function ProfileForm() {
       setFormError(message);
       toast.error("Profile update failed", { description: message });
     } finally {
+      savingRef.current = false;
       setPending(false);
     }
   };
@@ -150,6 +159,7 @@ export function ProfileForm() {
             variant="outline"
             size="sm"
             disabled={busy}
+            loading={uploading}
             onClick={() => fileInputRef.current?.click()}
           >
             <Camera aria-hidden="true" />
@@ -286,7 +296,7 @@ export function ProfileForm() {
         </FormField>
 
         <div className="flex flex-wrap gap-3 pt-2">
-          <Button type="submit" disabled={busy} aria-busy={pending}>
+          <Button type="submit" disabled={busy} loading={pending}>
             <Save aria-hidden="true" />
             {pending ? "Saving…" : "Save changes"}
           </Button>

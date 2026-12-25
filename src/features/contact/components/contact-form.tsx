@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Send } from "lucide-react";
@@ -30,6 +30,7 @@ import { contactFormSchema } from "@/lib/contact/schemas";
 export function ContactForm() {
   const { user, accessToken, isAuthenticated, status } = useAuth();
   const router = useRouter();
+  const submittingRef = useRef(false);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -37,6 +38,9 @@ export function ContactForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
     setFormError(null);
     setFieldErrors({});
     const formData = new FormData(event.currentTarget);
@@ -60,6 +64,7 @@ export function ContactForm() {
       return;
     }
 
+    submittingRef.current = true;
     setPending(true);
     try {
       const ticket = await createSupportTicket(
@@ -80,6 +85,7 @@ export function ContactForm() {
         description: message,
       });
     } finally {
+      submittingRef.current = false;
       setPending(false);
     }
   };
@@ -237,8 +243,8 @@ export function ContactForm() {
         <Button
           type="submit"
           className="w-full sm:w-auto"
-          disabled={pending || status === "loading"}
-          aria-busy={pending}
+          disabled={status === "loading"}
+          loading={pending}
         >
           <Send aria-hidden="true" />
           {pending

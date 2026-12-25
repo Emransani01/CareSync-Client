@@ -162,6 +162,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Restore the session on load through the shared single-flight refresh path.
   // The CSRF cookie is readable at Path=/; when it is absent there is nothing
   // to restore, so no request is made.
+  //
+  // Do not cancel this refresh in the effect cleanup: React StrictMode runs
+  // setup -> cleanup -> setup during development, which would abort the first
+  // rotation and start a second one with the same refresh cookie. The Server
+  // treats that replay as refresh-token reuse and revokes the whole session
+  // family. The startup refresh is invalidated only by explicit session
+  // changes (login, registration, logout) through cancelInFlightRefresh.
   useEffect(() => {
     async function restoreSession() {
       if (!readCookie(CSRF_COOKIE_NAME)) {
@@ -172,10 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     void restoreSession();
-    return () => {
-      cancelInFlightRefresh();
-    };
-  }, [cancelInFlightRefresh, clearSession, refresh]);
+  }, [clearSession, refresh]);
 
   const login = useCallback(
     async (input: LoginInput): Promise<PublicUser> => {
@@ -217,10 +221,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") {
       return null;
     }
-    const expectedServerOrigin = new URL(googleAuthorizationUrl()).origin;
+    const authorizationUrl = googleAuthorizationUrl();
+    const expectedServerOrigin = new URL(
+      authorizationUrl,
+      window.location.origin,
+    ).origin;
     const initialCsrf = readCookie(CSRF_COOKIE_NAME);
     const popup = window.open(
-      googleAuthorizationUrl(),
+      authorizationUrl,
       "caresync-google-oauth",
       "popup=yes,width=520,height=680",
     );

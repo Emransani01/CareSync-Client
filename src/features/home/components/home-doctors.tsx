@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Star } from "lucide-react";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { CardGridSkeleton } from "@/components/shared/loading-skeletons";
 import { OperatorCard } from "@/components/shared/operator-card";
 import { ButtonLink } from "@/components/ui/button";
 import {
@@ -40,6 +41,11 @@ export function HomeDoctors() {
       emptyTitle="No verified specialists are listed yet"
       emptyDescription="Verified specialist profiles will appear here once they are available in the directory."
       onRetry={resource.reload}
+      skeleton={
+        <CardGridSkeleton label="Loading specialists…" count={4} />
+      }
+      isRefreshing={resource.isRefreshing}
+      refreshingLabel="Refreshing specialists…"
     >
       {featured.length > 0 ? (
         <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">

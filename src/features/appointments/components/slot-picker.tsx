@@ -10,7 +10,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { LoadingState } from "@/components/shared/loading-state";
+import { InlineLoader, LoadingState } from "@/components/shared/loading-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -358,7 +358,7 @@ function SlotResults({
     </div>
   ) : null;
 
-  if (resource.status === "loading") {
+  if (resource.status === "loading" && !resource.isRefreshing) {
     return (
       <div aria-busy="true" className="mt-5">
         {conflictNotice}
@@ -405,8 +405,13 @@ function SlotResults({
   }
 
   return (
-    <div className="mt-5">
+    <div className="mt-5" aria-busy={resource.isRefreshing || undefined}>
       {conflictNotice}
+      {resource.isRefreshing ? (
+        <div className="mb-4 flex justify-end">
+          <InlineLoader label="Loading available slots…" />
+        </div>
+      ) : null}
       {selectionLost ? (
         <div
           role="status"
@@ -523,6 +528,7 @@ function SlotResults({
               variant="outline"
               onClick={reload}
               disabled={bookingInFlight}
+              loading={resource.isRefreshing}
             >
               <RefreshCw aria-hidden="true" />
               Refresh availability

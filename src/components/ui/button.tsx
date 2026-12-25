@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -40,22 +41,45 @@ const buttonVariants = cva(
   },
 );
 
-type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof buttonVariants>;
+type ButtonProps = ButtonPrimitive.Props &
+  VariantProps<typeof buttonVariants> & {
+    /**
+     * Shows a spinner, disables the button, and marks it `aria-busy` while an
+     * action is in flight. Children remain the accessible label so callers can
+     * swap in a pending label such as "Saving…".
+     */
+    loading?: boolean;
+  };
 
 function Button({
   className,
   variant = "default",
   size = "default",
   type,
+  loading = false,
+  disabled,
+  children,
+  "aria-busy": ariaBusy,
   ...props
 }: ButtonProps) {
   return (
     <ButtonPrimitive
       data-slot="button"
       type={type ?? "button"}
+      disabled={disabled || loading}
+      aria-busy={loading ? true : ariaBusy}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {loading ? (
+        <Spinner
+          data-slot="button-spinner"
+          aria-hidden="true"
+          className="size-4"
+        />
+      ) : null}
+      {children}
+    </ButtonPrimitive>
   );
 }
 

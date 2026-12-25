@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Stethoscope } from "lucide-react";
 
 import { AsyncSection } from "@/components/shared/async-section";
+import { CardGridSkeleton } from "@/components/shared/loading-skeletons";
 import { fetchDepartments } from "@/lib/api/discovery";
 import { useApiResource } from "@/lib/hooks/use-api-resource";
 
@@ -27,6 +28,9 @@ export function HomeDepartments() {
       emptyTitle="No departments are listed yet"
       emptyDescription="Medical departments will appear here once they are added to the directory."
       onRetry={resource.reload}
+      skeleton={<CardGridSkeleton label="Loading departments…" count={6} />}
+      isRefreshing={resource.isRefreshing}
+      refreshingLabel="Refreshing departments…"
     >
       {resource.data ? (
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">

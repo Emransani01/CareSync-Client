@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -874,5 +874,98 @@ describe("AUTH-004 review defect corrections", () => {
       "login-access-token",
     );
     expect(screen.getByTestId("is-authenticated")).toHaveTextContent("true");
+  });
+});
+
+describe("AuthProvider startup restoration under React StrictMode", () => {
+  it("restores the session with a single rotating refresh request", async () => {
+    document.cookie = "caresync_csrf=synthetic-csrf; path=/";
+    let activeRefreshToken = "refresh-token-1";
+    let familyRevoked = false;
+    let refreshCalls = 0;
+    const signals: Array<AbortSignal | undefined> = [];
+
+    stubFetchHandler((url, init) => {
+      if (url.endsWith("/auth/refresh")) {
+        refreshCalls += 1;
+        signals.push(init?.signal ?? undefined);
+        if (familyRevoked || activeRefreshToken !== "refresh-token-1") {
+          familyRevoked = true;
+          return unauthorizedResponse();
+        }
+        activeRefreshToken = "refresh-token-2";
+        return authSuccessResponse("strict-mode-access-token");
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    render(
+      <StrictMode>
+        <AuthProvider>
+          <Harness />
+        </AuthProvider>
+      </StrictMode>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("status")).toHaveTextContent("authenticated"),
+    );
+    expect(refreshCalls).toBe(1);
+    expect(signals[0]?.aborted).toBe(false);
+    expect(screen.getByTestId("token")).toHaveTextContent(
+      "strict-mode-access-token",
+    );
+    expect(screen.getByTestId("is-authenticated")).toHaveTextContent("true");
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("lands safely signed out after one rejected refresh without looping", async () => {
+    document.cookie = "caresync_csrf=revoked-csrf; path=/";
+    let refreshCalls = 0;
+    stubFetchHandler((url) => {
+      if (url.endsWith("/auth/refresh")) {
+        refreshCalls += 1;
+        return unauthorizedResponse();
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    render(
+      <StrictMode>
+        <AuthProvider>
+          <Harness />
+        </AuthProvider>
+      </StrictMode>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated"),
+    );
+    // Give any accidental retry loop a chance to fire.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(refreshCalls).toBe(1);
+    expect(screen.getByTestId("user")).toHaveTextContent("none");
+    expect(screen.getByTestId("token")).toHaveTextContent("none");
+    expect(screen.getByTestId("ref-token")).toHaveTextContent("none");
+    expect(screen.getByTestId("is-authenticated")).toHaveTextContent("false");
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("sends no startup refresh when the CSRF cookie is absent, even in StrictMode", async () => {
+    const fetchMock = stubFetchSequence([]);
+    render(
+      <StrictMode>
+        <AuthProvider>
+          <Harness />
+        </AuthProvider>
+      </StrictMode>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated"),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

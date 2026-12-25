@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { Inbox } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { LoadingState } from "@/components/shared/loading-state";
+import { InlineLoader, LoadingState } from "@/components/shared/loading-state";
 import type { ApiResourceStatus } from "@/lib/hooks/use-api-resource";
 
 interface AsyncSectionProps {
@@ -15,9 +15,31 @@ interface AsyncSectionProps {
   emptyDescription?: string;
   onRetry?: () => void;
   children: ReactNode;
+  /**
+   * Optional content-shaped skeleton shown on first load instead of the
+   * generic spinner. The loading label stays in the accessibility tree.
+   */
+  skeleton?: ReactNode;
+  /**
+   * True while a resource is re-fetching with previous data still available
+   * (filters, pagination, reload). Keeps the current content on screen and
+   * adds an inline loading announcement instead of collapsing the layout.
+   */
+  isRefreshing?: boolean;
+  refreshingLabel?: string;
+  emptyAction?: ReactNode;
+  emptyIcon?: ReactNode;
+  compact?: boolean;
 }
 
-/** Consistent loading / error / empty rendering for API-backed sections. */
+/**
+ * Consistent loading / error / empty rendering for API-backed sections.
+ *
+ * - First load: skeleton (when supplied) or accessible spinner.
+ * - Refresh with stale data: existing content plus inline loader.
+ * - Error: friendly error card with retry.
+ * - Empty: dashed empty state with optional next-step action.
+ */
 export function AsyncSection({
   status,
   error,
@@ -28,9 +50,36 @@ export function AsyncSection({
   emptyDescription = "There is no data to show right now.",
   onRetry,
   children,
+  skeleton,
+  isRefreshing = false,
+  refreshingLabel,
+  emptyAction,
+  emptyIcon,
+  compact = false,
 }: AsyncSectionProps) {
+  if (status === "loading" && isRefreshing) {
+    return (
+      <div aria-busy="true" className="space-y-4">
+        <div className="flex justify-end">
+          <InlineLoader label={refreshingLabel ?? loadingLabel} />
+        </div>
+        {children}
+      </div>
+    );
+  }
   if (status === "loading") {
-    return <LoadingState label={loadingLabel} />;
+    if (skeleton) {
+      // Shared skeleton components render their own accessible status label, so
+      // do not duplicate the announcement here.
+      return <div className="w-full">{skeleton}</div>;
+    }
+    return (
+      <LoadingState
+        label={loadingLabel}
+        size={compact ? "sm" : "md"}
+        className={compact ? "py-6" : undefined}
+      />
+    );
   }
   if (status === "error") {
     return (
@@ -40,26 +89,20 @@ export function AsyncSection({
           error?.message ??
           "The CareSync API could not be reached. Please try again."
         }
-        {...(onRetry ? { onRetry } : {})}
+        onRetry={onRetry}
+        className={compact ? "rounded-2xl px-5 py-7" : undefined}
       />
     );
   }
   if (isEmpty) {
     return (
-      <div
-        role="status"
-        className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center"
-      >
-        <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-          <Inbox aria-hidden="true" className="size-6" />
-        </span>
-        <p className="mt-4 font-heading text-lg font-bold text-slate-800">
-          {emptyTitle}
-        </p>
-        <p className="mt-1 max-w-md text-sm text-slate-500">
-          {emptyDescription}
-        </p>
-      </div>
+      <EmptyState
+        title={emptyTitle}
+        description={emptyDescription}
+        action={emptyAction}
+        icon={emptyIcon}
+        compact={compact}
+      />
     );
   }
   return <>{children}</>;

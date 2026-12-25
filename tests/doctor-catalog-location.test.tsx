@@ -31,6 +31,7 @@ vi.mock("@/lib/api/discovery", () => ({
 }));
 
 import { DoctorCatalog } from "@/features/doctors/components/doctor-catalog";
+import type { OperatorListItem } from "@/lib/api/discovery";
 import { DOCTOR_PAGE_SIZE } from "@/lib/doctors/search-params";
 
 const PAGINATION = {
@@ -42,11 +43,13 @@ const PAGINATION = {
   hasPreviousPage: false,
 };
 
-const OPERATOR = {
+const OPERATOR: OperatorListItem = {
   id: "680000000000000000000001",
   name: "Dr. Synthetic Specialist",
   qualifications: [],
+  directoryRecordType: "demo",
   department: null,
+  specialties: [],
   clinics: [],
   availableFeeRange: null,
 };
@@ -129,6 +132,24 @@ describe("doctor catalog location filters", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a retry state when the canonical location options fail to load", async () => {
+    mocks.fetchBangladeshLocations
+      .mockRejectedValueOnce(new Error("Location service temporarily unavailable"))
+      .mockResolvedValueOnce(LOCATIONS);
+    const user = userEvent.setup();
+    render(<DoctorCatalog />);
+    expect(await screen.findByText(/filter options are unavailable/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^retry$/i }));
+    const division = screen.getByLabelText(/^division$/i);
+    expect(await within(division).findByRole("option", { name: "Dhaka" })).toBeInTheDocument();
+  });
+
+  it("shows loading feedback while canonical location options are pending", async () => {
+    mocks.fetchBangladeshLocations.mockReturnValue(new Promise(() => undefined));
+    render(<DoctorCatalog />);
+    expect(screen.getByText("Loading filter options…")).toBeInTheDocument();
+  });
+
   it("narrows districts and resets one that does not belong to the new division", async () => {
     const user = userEvent.setup();
     mocks.search = "division=khulna&district=khulna";
@@ -150,7 +171,7 @@ describe("doctor catalog location filters", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps a district that belongs to the newly selected division", async () => {
+  it("resets the district whenever the selected division changes", async () => {
     const user = userEvent.setup();
     mocks.search = "district=dhaka";
     render(<DoctorCatalog />);
@@ -159,9 +180,27 @@ describe("doctor catalog location filters", () => {
     const district = screen.getByLabelText(/^district$/i);
     await waitFor(() => expect(district).toHaveValue("dhaka"));
 
-    await user.selectOptions(division, "dhaka");
+    await user.selectOptions(division, "khulna");
 
-    expect(district).toHaveValue("dhaka");
+    expect(district).toHaveValue("");
+    expect(within(district).getByRole("option", { name: "Khulna" })).toBeInTheDocument();
+    expect(within(district).queryByRole("option", { name: "Gazipur" })).not.toBeInTheDocument();
+  });
+
+  it("supports division-only and district-only API filters", async () => {
+    mocks.search = "division=dhaka";
+    const { rerender } = render(<DoctorCatalog />);
+    await waitFor(() => expect(mocks.fetchOperators).toHaveBeenCalledWith(
+      expect.objectContaining({ division: "dhaka" }),
+      expect.anything(),
+    ));
+    mocks.fetchOperators.mockClear();
+    mocks.search = "district=gazipur";
+    rerender(<DoctorCatalog />);
+    await waitFor(() => expect(mocks.fetchOperators).toHaveBeenCalledWith(
+      expect.objectContaining({ district: "gazipur" }),
+      expect.anything(),
+    ));
   });
 
   it("synchronizes location filters with the URL and resets pagination", async () => {
