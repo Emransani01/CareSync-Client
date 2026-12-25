@@ -35,6 +35,11 @@ describe("API base URL", () => {
     vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "   ");
     expect(getApiBaseUrl()).toBe("http://localhost:5000/api/v1");
   });
+
+  it("supports the same-origin proxy base path", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/api/v1/");
+    expect(getApiBaseUrl()).toBe("/api/v1");
+  });
 });
 
 describe("apiRequest", () => {
@@ -76,6 +81,32 @@ describe("apiRequest", () => {
       },
     });
     expect(JSON.parse(String(init?.body))).toEqual({ name: "Synthetic" });
+  });
+
+  it("resolves a same-origin relative API base against the page origin", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/api/v1");
+    const fetchMock = vi.fn(
+      async () => jsonResponse({ success: true, data: { id: "operator-1" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiRequest("/operators", {
+      query: { page: 2 },
+      credentials: "include",
+      schema: z.object({
+        success: z.literal(true),
+        data: z.object({ id: z.string() }),
+      }),
+    });
+
+    const call = (fetchMock.mock.calls[0] ?? []) as unknown as [
+      RequestInfo | URL,
+      RequestInit?,
+    ];
+    expect(call?.[0]).toBe(
+      `${window.location.origin}/api/v1/operators?page=2`,
+    );
+    expect(call?.[1]).toMatchObject({ credentials: "include" });
   });
 
   it("maps the server error envelope to ApiError", async () => {

@@ -83,7 +83,13 @@ export interface TypedApiRequestOptions<Schema extends z.ZodType>
 }
 
 function buildUrl(path: string, query?: QueryParams): string {
-  const url = new URL(`${getApiBaseUrl()}${path}`);
+  // Absolute API bases (direct local development) are used unchanged. A
+  // same-origin relative base such as `/api/v1` is resolved against the current
+  // page URL so browser requests stay on the Vercel proxy origin.
+  const url = new URL(
+    `${getApiBaseUrl()}${path}`,
+    typeof window === "undefined" ? undefined : window.location.href,
+  );
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== "") {

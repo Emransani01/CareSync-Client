@@ -363,3 +363,51 @@ export async function cancelOperatorAppointment(
   );
   return response.data.appointment;
 }
+
+export interface AdminAppointmentListQuery {
+  status?: AppointmentStatus;
+  patientId?: string;
+  operatorId?: string;
+  clinicId?: string;
+  departmentId?: string;
+  date?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+  sort?: "asc" | "desc";
+}
+
+/**
+ * Admin-only platform-wide appointment oversight via
+ * GET /api/v1/admin/appointments. Every read is audit-logged on the Server.
+ */
+export async function listAdminAppointments(
+  query: AdminAppointmentListQuery,
+  accessToken: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<AppointmentListResult> {
+  const response = await apiRequest("/admin/appointments", {
+    schema: appointmentListResponseSchema,
+    query: { ...query },
+    headers: { authorization: `Bearer ${accessToken}` },
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+  return response.data;
+}
+
+export async function getAdminAppointment(
+  appointmentId: string,
+  accessToken: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<AppointmentDto> {
+  const response = await apiRequest(
+    `/admin/appointments/${encodeURIComponent(appointmentId)}`,
+    {
+      schema: appointmentResponseSchema,
+      headers: { authorization: `Bearer ${accessToken}` },
+      ...(options.signal ? { signal: options.signal } : {}),
+    },
+  );
+  return response.data.appointment;
+}

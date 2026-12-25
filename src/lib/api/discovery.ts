@@ -32,6 +32,9 @@ const clinicSummarySchema = z.object({
   slug: z.string(),
   city: z.string(),
   address: z.string(),
+  upazila: z.string().optional(),
+  division: z.string().optional(),
+  district: z.string().optional(),
 });
 
 const operatorSchema = z.object({
@@ -71,6 +74,7 @@ const clinicSchema = z.object({
   description: z.string().optional(),
   address: z.string(),
   city: z.string(),
+  upazila: z.string().optional(),
   division: z.string().optional(),
   district: z.string().optional(),
   location: z.object({

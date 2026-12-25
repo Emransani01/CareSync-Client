@@ -18,6 +18,9 @@ const ownClinicSchema = z.object({
   name: z.string(),
   slug: z.string(),
   city: z.string(),
+  upazila: z.string().optional(),
+  division: z.string().optional(),
+  district: z.string().optional(),
   address: z.string(),
   publiclyVisible: z.boolean(),
 });
