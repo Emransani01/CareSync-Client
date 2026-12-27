@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { GoogleIcon } from "@/components/icons/social-icons";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
-import { errorMessageFor } from "@/lib/auth/form-errors";
+import { authErrorMessageFor } from "@/lib/auth/form-errors";
 import { dashboardPathForRole, safeNextPath } from "@/lib/auth/roles";
 
 interface GoogleAuthButtonProps {
@@ -38,7 +38,7 @@ export function GoogleAuthButton({
     try {
       const user = await loginWithGoogle();
       if (!user) {
-        toast.info("Google sign-in was not completed.");
+        toast.info("Google sign-in was cancelled or closed.");
         return;
       }
       toast.success(`Welcome, ${user.name}.`);
@@ -47,7 +47,7 @@ export function GoogleAuthButton({
       );
     } catch (error) {
       toast.error("Google sign-in failed", {
-        description: errorMessageFor(error),
+        description: authErrorMessageFor(error),
       });
     } finally {
       pendingRef.current = false;

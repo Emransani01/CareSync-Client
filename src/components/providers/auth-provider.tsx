@@ -240,7 +240,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
     }
 
-    return new Promise<PublicUser | null>((resolve) => {
+    return new Promise<PublicUser | null>((resolve, reject) => {
       const startedAt = Date.now();
       const timer: { id?: number } = {};
       let settled = false;
@@ -268,14 +268,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resolve(user);
       };
 
+      const fail = (error: unknown) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        try {
+          popup.close();
+        } catch {
+          // Cross-origin popup may already be closed; nothing to do.
+        }
+        reject(error);
+      };
+
       const claimSession = () => {
         if (settled || claiming) {
           return;
         }
         claiming = true;
         void refresh().then(
-          (user) => finish(user),
-          () => finish(null),
+          (user) =>
+            user
+              ? finish(user)
+              : fail(
+                  new ApiError(
+                    502,
+                    "GOOGLE_SESSION_RESTORE_FAILED",
+                    "Google sign-in could not be confirmed. Please try again.",
+                  ),
+                ),
+          fail,
         );
       };
 
@@ -292,7 +315,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!data || typeof data !== "object") {
           return;
         }
-        const payload = data as { type?: unknown; ok?: unknown };
+        const payload = data as {
+          type?: unknown;
+          ok?: unknown;
+          code?: unknown;
+        };
         if (payload.type !== "caresync:google-oauth") {
           return;
         }
@@ -301,7 +328,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (payload.ok === false) {
-          finish(null);
+          fail(
+            new ApiError(
+              400,
+              typeof payload.code === "string"
+                ? payload.code
+                : "GOOGLE_OAUTH_FAILED",
+              "Google sign-in could not be completed.",
+            ),
+          );
         }
       };
 

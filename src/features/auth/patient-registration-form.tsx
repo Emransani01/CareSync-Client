@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
 import {
   apiFieldErrors,
-  errorMessageFor,
+  authErrorMessageFor,
   zodFieldErrors,
   type FieldErrors,
 } from "@/lib/auth/form-errors";
@@ -43,7 +43,6 @@ export function PatientRegistrationForm() {
   const [password, setPassword] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   useEffect(() => {
@@ -74,7 +73,6 @@ export function PatientRegistrationForm() {
     if (submittingRef.current) {
       return;
     }
-    setFormError(null);
     setFieldErrors({});
     const formData = new FormData(event.currentTarget);
     const parsed = patientRegistrationFormSchema.safeParse({
@@ -104,25 +102,30 @@ export function PatientRegistrationForm() {
       // The upload endpoint requires an authenticated session. Registration
       // just created one, so a device-selected image is uploaded now and the
       // Server persists the permanent URL (never the local preview).
+      let avatarUploadFailed = false;
       if (selectedFile) {
         setStage("uploading");
         try {
           await uploadAvatar(selectedFile);
-        } catch (uploadError) {
-          toast.error("Account created, but the profile image was not uploaded", {
-            description: errorMessageFor(uploadError),
-          });
+        } catch {
+          avatarUploadFailed = true;
         }
       }
       toast.success(`Welcome to CareSync, ${registered.name}.`);
+      if (avatarUploadFailed) {
+        toast.error("Profile image upload failed", {
+          description:
+            "Your account was created successfully. You can add a profile image later.",
+        });
+      }
       router.replace(nextPath ?? dashboardPathForRole(registered.role));
     } catch (error) {
       if (error instanceof ApiError) {
         setFieldErrors(apiFieldErrors(error));
       }
-      const message = errorMessageFor(error);
-      setFormError(message);
-      toast.error("Registration failed", { description: message });
+      toast.error("Could not create your account", {
+        description: authErrorMessageFor(error),
+      });
     } finally {
       submittingRef.current = false;
       setPending(false);
@@ -165,15 +168,6 @@ export function PatientRegistrationForm() {
         onSubmit={(event) => void handleSubmit(event)}
         className="mt-5 space-y-6 lg:mt-3 lg:space-y-2.5"
       >
-        {formError ? (
-          <p
-            role="alert"
-            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
-          >
-            {formError}
-          </p>
-        ) : null}
-
         <section
           aria-labelledby="patient-details-heading"
           className="space-y-4 lg:space-y-2.5"

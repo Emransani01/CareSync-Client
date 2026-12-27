@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
 import {
   apiFieldErrors,
-  errorMessageFor,
+  authErrorMessageFor,
   zodFieldErrors,
   type FieldErrors,
 } from "@/lib/auth/form-errors";
@@ -32,7 +32,6 @@ export function LoginForm() {
   const nextPath = safeNextPath(searchParams.get("next"));
   const submittingRef = useRef(false);
   const [pending, setPending] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   useEffect(() => {
@@ -63,7 +62,6 @@ export function LoginForm() {
     if (submittingRef.current) {
       return;
     }
-    setFormError(null);
     setFieldErrors({});
     const formData = new FormData(event.currentTarget);
     const parsed = loginFormSchema.safeParse({
@@ -85,9 +83,9 @@ export function LoginForm() {
       if (error instanceof ApiError) {
         setFieldErrors(apiFieldErrors(error));
       }
-      const message = errorMessageFor(error);
-      setFormError(message);
-      toast.error("Sign-in failed", { description: message });
+      toast.error("Could not sign in", {
+        description: authErrorMessageFor(error),
+      });
     } finally {
       submittingRef.current = false;
       setPending(false);
@@ -114,15 +112,6 @@ export function LoginForm() {
       }
     >
       <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-5">
-        {formError ? (
-          <p
-            role="alert"
-            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
-          >
-            {formError}
-          </p>
-        ) : null}
-
         <FormField
           id="login-email"
           label="Email address"

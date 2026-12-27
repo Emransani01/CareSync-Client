@@ -1,7 +1,9 @@
 ﻿import { afterEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { ApiError } from "@/lib/api/client";
 import { AuthProvider, useAuth } from "@/components/providers/auth-provider";
 
 const PUBLIC_USER = {
@@ -49,12 +51,21 @@ function unauthorizedResponse(): Response {
 
 function Harness() {
   const auth = useAuth();
+  const [googleError, setGoogleError] = useState("");
   return (
     <div>
       <span data-testid="status">{auth.status}</span>
       <span data-testid="user">{auth.user?.email ?? "none"}</span>
       <span data-testid="token">{auth.accessToken ?? "none"}</span>
-      <button type="button" onClick={() => void auth.loginWithGoogle()}>
+      <span data-testid="google-error">{googleError}</span>
+      <button
+        type="button"
+        onClick={() =>
+          void auth.loginWithGoogle().catch((error: unknown) => {
+            setGoogleError(error instanceof ApiError ? error.code : "unknown");
+          })
+        }
+      >
         google
       </button>
     </div>
@@ -257,5 +268,33 @@ describe("AuthProvider Google popup flow", () => {
     });
     expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated");
     expect(screen.getByTestId("user")).toHaveTextContent("none");
+  });
+
+  it("preserves a safe provider error code from the trusted callback", async () => {
+    const popup = { closed: false, close: vi.fn() } as unknown as Window;
+    vi.stubGlobal("open", vi.fn(() => popup));
+    vi.stubGlobal("fetch", vi.fn());
+
+    const user = await renderHarness();
+    await user.click(screen.getByRole("button", { name: "google" }));
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin: "http://localhost:5000",
+        source: popup,
+        data: {
+          type: "caresync:google-oauth",
+          ok: false,
+          code: "AUTH_OAUTH_DENIED",
+        },
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("google-error")).toHaveTextContent(
+        "AUTH_OAUTH_DENIED",
+      ),
+    );
+    expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated");
+    expect(popup.close).toHaveBeenCalled();
   });
 });

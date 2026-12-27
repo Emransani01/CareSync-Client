@@ -138,6 +138,10 @@ describe("registration profile image", () => {
       email: "patient@example.test",
       password: PASSWORD,
     });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      "Welcome to CareSync, Synthetic Patient.",
+    );
+    expect(mocks.toastError).not.toHaveBeenCalled();
     expect(mocks.replace).toHaveBeenCalledWith("/dashboard/patient");
   });
 
@@ -184,12 +188,27 @@ describe("registration profile image", () => {
     );
 
     await waitFor(() => expect(mocks.uploadAvatar).toHaveBeenCalledWith(file));
-    await waitFor(() =>
+    expect(mocks.registerPatient).toHaveBeenCalledWith({
+      name: "Synthetic Patient",
+      email: "patient@example.test",
+      password: PASSWORD,
+    });
+    await waitFor(() => {
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(
+        "Welcome to CareSync, Synthetic Patient.",
+      );
       expect(mocks.toastError).toHaveBeenCalledWith(
-        "Account created, but the profile image was not uploaded",
-        { description: "Synthetic upload failure" },
-      ),
+        "Profile image upload failed",
+        {
+          description:
+            "Your account was created successfully. You can add a profile image later.",
+        },
+      );
+    });
+    expect(JSON.stringify(mocks.toastError.mock.calls)).not.toContain(
+      "Synthetic upload failure",
     );
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
     expect(mocks.replace).toHaveBeenCalledWith("/dashboard/patient");
   });
 

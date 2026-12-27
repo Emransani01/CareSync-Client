@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { ApiError } from "@/lib/api/client";
+
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   search: "",
   registerPatient: vi.fn(),
   registerOperator: vi.fn(),
   fetchDepartments: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
   auth: {
     status: "unauthenticated" as string,
     user: null as null | { role: string },
@@ -21,8 +25,8 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("sonner", () => ({
   toast: {
-    success: vi.fn(),
-    error: vi.fn(),
+    success: mocks.toastSuccess,
+    error: mocks.toastError,
     info: vi.fn(),
     warning: vi.fn(),
   },
@@ -54,6 +58,8 @@ beforeEach(() => {
   mocks.registerPatient.mockReset();
   mocks.registerOperator.mockReset();
   mocks.fetchDepartments.mockReset();
+  mocks.toastSuccess.mockReset();
+  mocks.toastError.mockReset();
   mocks.fetchDepartments.mockResolvedValue({
     items: [
       {
@@ -114,6 +120,50 @@ describe("registration booking context", () => {
       email: "patient@example.test",
       password: PASSWORD,
     });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      "Welcome to CareSync, Synthetic Patient.",
+    );
+  });
+
+  it("shows a safe account-conflict toast when sign-up is rejected", async () => {
+    const user = userEvent.setup();
+    mocks.registerPatient.mockRejectedValue(
+      new ApiError(
+        409,
+        "AUTH_EMAIL_ALREADY_REGISTERED",
+        "Internal account conflict detail.",
+      ),
+    );
+    render(<PatientRegistrationForm />);
+
+    await user.type(
+      screen.getByLabelText(/^full name/i),
+      "Synthetic Patient",
+    );
+    await user.type(
+      screen.getByLabelText(/^email address/i),
+      "patient@example.test",
+    );
+    await user.type(screen.getByLabelText(/^password/i), PASSWORD);
+    await user.type(screen.getByLabelText(/^confirm password/i), PASSWORD);
+    await user.click(
+      screen.getByRole("button", { name: "Create patient account" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        "Could not create your account",
+        {
+          description:
+            "An account with this email already exists. Try signing in instead.",
+        },
+      ),
+    );
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(JSON.stringify(mocks.toastError.mock.calls)).not.toContain(
+      "Internal account conflict detail.",
+    );
   });
 
   it("submits the optional patient profile image URL", async () => {

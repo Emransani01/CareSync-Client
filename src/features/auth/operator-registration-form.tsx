@@ -26,6 +26,7 @@ import {
 } from "@/lib/api/discovery";
 import {
   apiFieldErrors,
+  authErrorMessageFor,
   errorMessageFor,
   zodFieldErrors,
   type FieldErrors,
@@ -50,7 +51,6 @@ export function OperatorRegistrationForm() {
   const [password, setPassword] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [departments, setDepartments] = useState<DepartmentListItem[] | null>(
     null,
@@ -99,7 +99,6 @@ export function OperatorRegistrationForm() {
     if (submittingRef.current) {
       return;
     }
-    setFormError(null);
     setFieldErrors({});
     const formData = new FormData(event.currentTarget);
     const parsed = operatorRegistrationFormSchema.safeParse({
@@ -142,17 +141,22 @@ export function OperatorRegistrationForm() {
       });
       // Registration just created an authenticated session, so a
       // device-selected image can now go through the existing upload endpoint.
+      let avatarUploadFailed = false;
       if (selectedFile) {
         setStage("uploading");
         try {
           await uploadAvatar(selectedFile);
-        } catch (uploadError) {
-          toast.error("Account created, but the profile image was not uploaded", {
-            description: errorMessageFor(uploadError),
-          });
+        } catch {
+          avatarUploadFailed = true;
         }
       }
       toast.success(`Welcome to CareSync, ${registered.name}.`);
+      if (avatarUploadFailed) {
+        toast.error("Profile image upload failed", {
+          description:
+            "Your account was created successfully. You can add a profile image later.",
+        });
+      }
       // Operator accounts are always sent to their role dashboard; a safe
       // `next` targeting the patient-only booking route must not be applied.
       router.replace(dashboardPathForRole(registered.role));
@@ -160,9 +164,9 @@ export function OperatorRegistrationForm() {
       if (error instanceof ApiError) {
         setFieldErrors(apiFieldErrors(error));
       }
-      const message = errorMessageFor(error);
-      setFormError(message);
-      toast.error("Registration failed", { description: message });
+      toast.error("Could not create your account", {
+        description: authErrorMessageFor(error),
+      });
     } finally {
       submittingRef.current = false;
       setPending(false);
@@ -218,15 +222,6 @@ export function OperatorRegistrationForm() {
         onSubmit={(event) => void handleSubmit(event)}
         className="mt-5 space-y-6 lg:mt-3 lg:space-y-2.5"
       >
-        {formError ? (
-          <p
-            role="alert"
-            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
-          >
-            {formError}
-          </p>
-        ) : null}
-
         <section
           aria-labelledby="operator-personal-heading"
           className="space-y-4 lg:space-y-2.5"
