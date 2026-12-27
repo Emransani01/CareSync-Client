@@ -230,20 +230,26 @@ function DoctorFilters({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="doctor-city">City / area</Label>
-          <Select
+          <Label htmlFor="doctor-city">City, area, or district</Label>
+          <Input
             id="doctor-city"
             name="city"
+            type="text"
+            list="doctor-city-options"
             defaultValue={current.city}
-            disabled={optionsLoading}
-          >
-            <option value="">Any location</option>
+            maxLength={100}
+            placeholder="Enter a city, area, or district"
+            autoComplete="address-level2"
+            aria-describedby="doctor-city-hint"
+          />
+          <datalist id="doctor-city-options">
             {(options?.cities ?? []).map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
+              <option key={city} value={city} />
             ))}
-          </Select>
+          </datalist>
+          <p id="doctor-city-hint" className="text-xs text-slate-500">
+            Enter any location. Matches clinic city, area, district, or address.
+          </p>
         </div>
 
         <fieldset className="grid grid-cols-2 gap-3">

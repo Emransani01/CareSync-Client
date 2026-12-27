@@ -222,6 +222,38 @@ describe("doctor catalog location filters", () => {
     expect(mocks.push).toHaveBeenLastCalledWith("/doctors", { scroll: false });
   });
 
+  it("accepts an arbitrary typed area and preserves the administrative filters", async () => {
+    const user = userEvent.setup();
+    mocks.search = "division=dhaka&district=gazipur&page=3";
+    const { rerender } = render(<DoctorCatalog />);
+
+    const location = await screen.findByLabelText(
+      /^city, area, or district$/i,
+    );
+    expect(location).toHaveAttribute("list", "doctor-city-options");
+
+    await user.type(location, "Dhanmondi");
+    await user.click(screen.getByRole("button", { name: /^apply$/i }));
+
+    expect(mocks.push).toHaveBeenCalledWith(
+      "/doctors?city=Dhanmondi&division=dhaka&district=gazipur",
+      { scroll: false },
+    );
+    mocks.search = "city=Dhanmondi&division=dhaka&district=gazipur";
+    rerender(<DoctorCatalog />);
+    await waitFor(() =>
+      expect(mocks.fetchOperators).toHaveBeenCalledWith(
+        expect.objectContaining({
+          city: "Dhanmondi",
+          division: "dhaka",
+          district: "gazipur",
+          page: 1,
+        }),
+        expect.anything(),
+      ),
+    );
+  });
+
   it("passes every location and existing filter to the operator API", async () => {
     mocks.search =
       "q=heart&departmentId=670000000000000000000001&minFee=100&maxFee=200&city=Dhaka&division=dhaka&district=dhaka&sort=experienceYears&order=desc&page=2";
