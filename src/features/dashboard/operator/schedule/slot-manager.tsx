@@ -39,6 +39,39 @@ const SLOT_STATUS_CLASS: Record<SlotStatus, string> = {
   cancelled: "border-rose-600/20 bg-rose-50 text-rose-800",
 };
 
+/**
+ * Frontend overlap pre-check for slot creation/editing. The server remains
+ * the final authority; this only gives the operator immediate inline feedback
+ * and prevents obviously overlapping submissions. Overlap means one range
+ * starts strictly before the other ends and ends strictly after it starts.
+ */
+export function findOverlappingSlot(
+  slots: readonly Slot[],
+  nextRange: { startsAt: string; endsAt: string },
+  options: { excludeSlotId?: string } = {},
+): Slot | undefined {
+  const start = new Date(nextRange.startsAt).getTime();
+  const end = new Date(nextRange.endsAt).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+    return undefined;
+  }
+  return slots.find((slot) => {
+    if (slot.id === options.excludeSlotId) {
+      return false;
+    }
+    // Only live, bookable/holdable slots conflict. Cancelled slots are inert.
+    if (slot.status === "cancelled") {
+      return false;
+    }
+    const slotStart = new Date(slot.startsAt).getTime();
+    const slotEnd = new Date(slot.endsAt).getTime();
+    if (!Number.isFinite(slotStart) || !Number.isFinite(slotEnd)) {
+      return false;
+    }
+    return start < slotEnd && end > slotStart;
+  });
+}
+
 function SlotEditForm({
   slot,
   profile,
@@ -210,6 +243,12 @@ interface SlotManagerProps {
   rules: AvailabilityRule[];
 }
 
+/** State tracked during slot creation to detect overlaps */
+interface SlotCreateState {
+  overlapError: string | null;
+  checkedAt: Date | null;
+}
+
 /** Slot creation, editing, status control, and safe removal. */
 export function SlotManager({ profile, rules }: SlotManagerProps) {
   const authorized = useAuthorizedRequest();
@@ -294,6 +333,16 @@ export function SlotManager({ profile, rules }: SlotManagerProps) {
     }
     if (!Number.isFinite(fee) || fee < 0) {
       setCreateError("Enter a valid consultation fee.");
+      return;
+    }
+    const slotsItems = slots.data?.items ?? [];
+    const overlaps = startsAt && endsAt
+      ? findOverlappingSlot(slotsItems, { startsAt, endsAt })
+      : undefined;
+    if (overlaps) {
+      setCreateError(
+        `This slot overlaps with an existing ${overlaps.mode} slot from ${overlaps.startsAtDhaka} – ${overlaps.endsAtDhaka}. Adjust the date or time and try again.`,
+      );
       return;
     }
     createRef.current = true;

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 
 import { MotionProvider } from "@/components/providers/motion-provider";
 import { AuthProvider } from "@/components/providers/auth-provider";
+import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
@@ -82,7 +83,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <MotionProvider>
           <AuthProvider>
-            {children}
+            <ThemeProvider>{children}</ThemeProvider>
             <Toaster />
           </AuthProvider>
         </MotionProvider>

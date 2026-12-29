@@ -1,15 +1,15 @@
 "use client";
 
-import { Download, ReceiptText } from "lucide-react";
+import { Download, ReceiptText, FileText } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDateTime } from "@/lib/format";
+import { formatBdtPoisha, formatDateTime } from "@/lib/format";
 import { downloadTextFile } from "@/lib/download";
+import { buildPaymentReceipt, buildPaymentInvoice } from "./receipt";
 import type { PaymentWithContext } from "./patient-data";
-import { buildPaymentReceipt } from "./receipt";
 
 /**
  * Payment history entry with transaction details and a receipt generated from
@@ -23,7 +23,7 @@ export function PatientPaymentCard({
   const { user } = useAuth();
   const { payment, appointment } = entry;
 
-  const handleDownload = () => {
+  const handleDownloadReceipt = () => {
     if (!user) {
       toast.error("Sign in again to download this receipt.");
       return;
@@ -34,6 +34,36 @@ export function PatientPaymentCard({
       description: "Your payment receipt has been saved as a text file.",
     });
   };
+
+  const handleDownloadInvoice = () => {
+    if (!user) {
+      toast.error("Sign in again to download this invoice.");
+      return;
+    }
+    const invoice = buildPaymentInvoice({ payment, appointment, user });
+    downloadTextFile(invoice.fileName, invoice.content);
+    toast.success("Invoice downloaded", {
+      description: "Your payment invoice has been saved as a text file.",
+    });
+  };
+
+  // Build an optional fee breakdown from the appointment's consultation fee
+  // and the total payment amount. Both are in integer poisha; convert to display
+  // only when the values genuinely exist.
+  const consultationFeePoisha = appointment.consultationFeePoisha;
+  const totalPoisha = payment.amountPoisha;
+  const hasConsultationFee = Number.isInteger(consultationFeePoisha) && consultationFeePoisha > 0;
+  const hasTotal = Number.isInteger(totalPoisha) && totalPoisha > 0;
+  const consultationFeeDisplay = hasConsultationFee
+    ? formatBdtPoisha(consultationFeePoisha)
+    : null;
+  const totalDisplay = hasTotal ? formatBdtPoisha(totalPoisha) : null;
+  const otherChargesPoisha = hasTotal && hasConsultationFee
+    ? totalPoisha - consultationFeePoisha
+    : undefined;
+  const otherChargesDisplay = otherChargesPoisha !== undefined && otherChargesPoisha > 0
+    ? `(+ other: ${formatBdtPoisha(otherChargesPoisha)})`
+    : "";
 
   return (
     <article className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-soft">
@@ -67,6 +97,42 @@ export function PatientPaymentCard({
           </Badge>
         </div>
       </div>
+
+      {/* Fee breakdown section — shown only when genuine values exist */}
+      {hasConsultationFee || hasTotal || otherChargesDisplay ? (
+        <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+          {hasConsultationFee && (
+            <div>
+              <dt className="text-[0.65rem] font-semibold tracking-wide text-slate-500 uppercase">
+                Consultation fee
+              </dt>
+              <dd className="mt-0.5 font-mono text-xs text-slate-700">
+                {consultationFeeDisplay}
+              </dd>
+            </div>
+          )}
+          {hasTotal && (
+            <div>
+              <dt className="text-[0.65rem] font-semibold tracking-wide text-slate-500 uppercase">
+                Total
+              </dt>
+              <dd className="mt-0.5 font-mono text-xs text-slate-700">
+                {totalDisplay}
+              </dd>
+            </div>
+          )}
+          {otherChargesDisplay && (
+            <div>
+              <dt className="text-[0.65rem] font-semibold tracking-wide text-slate-500 uppercase">
+                Other charges
+              </dt>
+              <dd className="mt-0.5 font-mono text-xs text-emerald-700">
+                {otherChargesDisplay}
+              </dd>
+            </div>
+          )}
+        </dl>
+      ) : null}
 
       <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
         <div>
@@ -151,9 +217,13 @@ export function PatientPaymentCard({
         <p className="text-xs text-slate-500">
           Receipt generated from the verified Server payment record.
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={handleDownload}>
+        <Button type="button" variant="outline" size="sm" onClick={handleDownloadReceipt}>
           <Download aria-hidden="true" />
           Download receipt
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={handleDownloadInvoice}>
+          <FileText aria-hidden="true" />
+          Download invoice
         </Button>
       </div>
     </article>

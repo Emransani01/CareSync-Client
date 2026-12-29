@@ -51,14 +51,18 @@ function parsePoisha(value: string | null): number | undefined {
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
+function parsePositivePage(value: string | null): number {
+  if (!value || !/^\d+$/.test(value)) {
+    return 1;
+  }
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1;
+}
+
 export function parseDoctorSearchParams(
   params: SearchParamsLike,
 ): DoctorSearchParams {
-  const pageValue = params.get("page");
-  const page =
-    pageValue && /^\d+$/.test(pageValue) && Number(pageValue) >= 1
-      ? Number(pageValue)
-      : 1;
+  const page = parsePositivePage(params.get("page"));
   const sortValue = params.get("sort");
   const sort = DOCTOR_SORT_FIELDS.includes(sortValue as DoctorSortField)
     ? (sortValue as DoctorSortField)
@@ -66,6 +70,13 @@ export function parseDoctorSearchParams(
   const order = params.get("order") === "desc" ? "desc" : "asc";
   const minFeePoisha = parsePoisha(params.get("minFee"));
   const maxFeePoisha = parsePoisha(params.get("maxFee"));
+
+  // Ensure minFee <= maxFee when both are provided
+  if (minFeePoisha !== undefined && maxFeePoisha !== undefined) {
+    if (minFeePoisha > maxFeePoisha) {
+      return DEFAULT_DOCTOR_SEARCH;
+    }
+  }
 
   return {
     q: params.get("q")?.trim() ?? "",
