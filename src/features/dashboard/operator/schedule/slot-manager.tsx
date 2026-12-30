@@ -243,12 +243,6 @@ interface SlotManagerProps {
   rules: AvailabilityRule[];
 }
 
-/** State tracked during slot creation to detect overlaps */
-interface SlotCreateState {
-  overlapError: string | null;
-  checkedAt: Date | null;
-}
-
 /** Slot creation, editing, status control, and safe removal. */
 export function SlotManager({ profile, rules }: SlotManagerProps) {
   const authorized = useAuthorizedRequest();

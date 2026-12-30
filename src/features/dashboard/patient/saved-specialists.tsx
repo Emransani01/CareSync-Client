@@ -3,9 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { toast } from "sonner";
-import { Bookmark, BookmarkX } from "lucide-react";
 import { useAuthorizedRequest } from "@/lib/hooks/use-authorized-request";
-import type { OperatorListItem } from "@/lib/api/discovery";
+
+interface FavoriteItem {
+  targetId: string;
+  targetType: string;
+  createdAt: Date;
+}
+
+interface FavoritesResponse {
+  items?: { targetId: string; targetType: string; createdAt: string }[];
+}
 
 /**
  * SavedSpecialists lets an authenticated patient view and manage their
@@ -14,11 +22,8 @@ import type { OperatorListItem } from "@/lib/api/discovery";
  */
 export function SavedSpecialists() {
   const { user } = useAuth();
-  const [favorites, setFavorites] = useState<
-    { targetId: string; targetType: string; createdAt: Date }[]
-  >([]);
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
 
   // Authorized fetch helper
   const authorized = useAuthorizedRequest();
@@ -26,35 +31,43 @@ export function SavedSpecialists() {
   // Load favorites from server
   useEffect(() => {
     if (!user) {
-      setLoading(false);
       return;
     }
+    let isMounted = true;
     authorized((token) =>
       fetch("/api/favorites", {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-      }).then((res) => {
-        if (!res.ok) throw new Error("Failed to load favorites");
-        return res.json();
-      }).then((data) => {
-        // Filter to only doctor favorites
-        const doctorFavorites = (data.items ?? [])
-          .filter((f: any) => f.targetType === "doctor")
-          .map((f: any) => ({
-            targetId: f.targetId,
-            targetType: f.targetType,
-            createdAt: new Date(f.createdAt),
-          }));
-        setFavorites(doctorFavorites);
-        setLoading(false);
-      }).catch((error) => {
-        console.error("Failed to load favorites:", error);
-        setLoading(false);
-      }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Failed to load favorites");
+          return res.json();
+        })
+        .then((data: FavoritesResponse) => {
+          if (!isMounted) return;
+          // Filter to only doctor favorites
+          const doctorFavorites = (data.items ?? [])
+            .filter((f) => f.targetType === "doctor")
+            .map<FavoriteItem>((f) => ({
+              targetId: f.targetId,
+              targetType: f.targetType,
+              createdAt: new Date(f.createdAt),
+            }));
+          setFavorites(doctorFavorites);
+          setLoading(false);
+        })
+        .catch((error) => {
+          if (!isMounted) return;
+          console.error("Failed to load favorites:", error);
+          setLoading(false);
+        }),
     );
-  }, [user]);
+    return () => {
+      isMounted = false;
+    };
+  }, [user, authorized]);
 
   const handleToggle = useCallback(
     async (doctorId: string) => {
@@ -62,9 +75,8 @@ export function SavedSpecialists() {
         toast.error("Sign in to save specialists.");
         return;
       }
-      setIsSaving(true);
       try {
-        const res = await authorized((token) =>
+        const result = await authorized((token) =>
           fetch("/api/favorites/doctor/" + doctorId, {
             method: favorites.some((f) => f.targetId === doctorId)
               ? "DELETE"
@@ -78,10 +90,16 @@ export function SavedSpecialists() {
             return r.json();
           }),
         );
-        const result = await res;
         setFavorites(
           result.isFavorite
-            ? [...favorites, { targetId: doctorId, targetType: "doctor", createdAt: new Date() }]
+            ? [
+                ...favorites,
+                {
+                  targetId: doctorId,
+                  targetType: "doctor",
+                  createdAt: new Date(),
+                },
+              ]
             : favorites.filter((f) => f.targetId !== doctorId),
         );
         toast.success(
@@ -89,25 +107,17 @@ export function SavedSpecialists() {
             ? "Doctor saved to favorites."
             : "Removed from favorites.",
         );
-      } catch (error) {
-        toast.error(
-          "Failed to update favorite specialist.",
-        );
-      } finally {
-        setIsSaving(false);
+      } catch {
+        toast.error("Failed to update favorite specialist.");
       }
     },
-    [user, favorites],
+    [user, favorites, authorized],
   );
 
   const isFavorite = useCallback(
     (doctorId: string) => favorites.some((f) => f.targetId === doctorId),
     [favorites],
   );
-
-  if (loading) {
-    return <p className="text-slate-500">Loading saved specialists…</p>;
-  }
 
   if (!user) {
     return (
@@ -117,6 +127,10 @@ export function SavedSpecialists() {
         </p>
       </div>
     );
+  }
+
+  if (loading) {
+    return <p className="text-slate-500">Loading saved specialists…</p>;
   }
 
   return (
