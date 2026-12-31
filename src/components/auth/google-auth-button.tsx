@@ -58,14 +58,14 @@ export function GoogleAuthButton({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="default"
       size="lg"
       className="w-full"
       onClick={() => void handleClick()}
       disabled={disabled}
       loading={pending}
     >
-      <GoogleIcon className="size-4" />
+      <GoogleIcon className="size-4 mr-2" />
       {pending ? "Connecting to Google…" : "Continue with Google"}
     </Button>
   );

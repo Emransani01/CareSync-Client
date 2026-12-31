@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { AuthCard } from "@/components/auth/auth-card";
 import { FormField } from "@/components/auth/form-field";
+import { Input } from "@/components/ui/input";
 import { ProfileImageField } from "@/components/auth/profile-image-field";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordRequirements } from "@/components/auth/password-requirements";
@@ -16,7 +17,6 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { FullPageLoading } from "@/components/shared/loading-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/client";
@@ -27,7 +27,6 @@ import {
 import {
   apiFieldErrors,
   authErrorMessageFor,
-  errorMessageFor,
   zodFieldErrors,
   type FieldErrors,
 } from "@/lib/auth/form-errors";
@@ -57,6 +56,15 @@ export function OperatorRegistrationForm() {
   );
   const [departmentError, setDepartmentError] = useState<string | null>(null);
   const [departmentReloadKey, setDepartmentReloadKey] = useState(0);
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const licenseNumberRef = useRef<HTMLInputElement | null>(null);
+  const departmentRef = useRef<HTMLSelectElement | null>(null);
+  const qualificationsRef = useRef<HTMLInputElement | null>(null);
+  const experienceYearsRef = useRef<HTMLInputElement | null>(null);
+  const bioRef = useRef<HTMLTextAreaElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (status === "authenticated" && user) {
@@ -65,15 +73,35 @@ export function OperatorRegistrationForm() {
   }, [status, user, router]);
 
   useEffect(() => {
+    if (fieldErrors.name) nameRef.current?.focus();
+    else if (fieldErrors.email) emailRef.current?.focus();
+    else if (fieldErrors.licenseNumber) licenseNumberRef.current?.focus();
+    else if (fieldErrors.departmentId) departmentRef.current?.focus();
+    else if (fieldErrors.qualifications) qualificationsRef.current?.focus();
+    else if (fieldErrors.experienceYears) experienceYearsRef.current?.focus();
+    else if (fieldErrors.bio) bioRef.current?.focus();
+    else if (fieldErrors.password) passwordRef.current?.focus();
+    else if (fieldErrors.confirmPassword) confirmPasswordRef.current?.focus();
+  }, [fieldErrors]);
+
+  useEffect(() => {
     const controller = new AbortController();
-    fetchDepartments({ page: 1, limit: 50 }, { signal: controller.signal })
-      .then((result) => setDepartments(result.items))
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
+
+    void fetchDepartments(
+      { page: 1, limit: 50 },
+      { signal: controller.signal },
+    )
+      .then((result) => {
+        setDepartments(result.items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setDepartmentError(
+            "Departments could not be loaded. Check the API and retry.",
+          );
         }
-        setDepartmentError(errorMessageFor(error));
       });
+
     return () => controller.abort();
   }, [departmentReloadKey]);
 
@@ -251,6 +279,7 @@ export function OperatorRegistrationForm() {
                 autoComplete="name"
                 placeholder="Dr. Arif Hossain"
                 disabled={pending}
+                ref={nameRef}
                 aria-invalid={Boolean(fieldErrors.name)}
                 aria-describedby={
                   fieldErrors.name ? "operator-name-error" : undefined
@@ -272,6 +301,7 @@ export function OperatorRegistrationForm() {
                 autoComplete="email"
                 placeholder="doctor@example.com"
                 disabled={pending}
+                ref={emailRef}
                 aria-invalid={Boolean(fieldErrors.email)}
                 aria-describedby={
                   fieldErrors.email ? "operator-email-error" : undefined
@@ -322,6 +352,7 @@ export function OperatorRegistrationForm() {
               autoComplete="off"
               placeholder="BMDC registration number"
               disabled={pending}
+              ref={licenseNumberRef}
               aria-invalid={Boolean(fieldErrors.licenseNumber)}
               aria-describedby={
                 fieldErrors.licenseNumber
@@ -362,6 +393,7 @@ export function OperatorRegistrationForm() {
                   fieldErrors.departmentId ?? departmentError,
                 )}
                 aria-describedby={departmentDescribedBy}
+                ref={departmentRef}
               >
                 <option value="">
                   {departments === null
@@ -407,6 +439,7 @@ export function OperatorRegistrationForm() {
               name="qualifications"
               placeholder="MBBS, FCPS (Cardiology)"
               disabled={pending}
+              ref={qualificationsRef}
               aria-invalid={Boolean(fieldErrors.qualifications)}
               aria-describedby={
                 fieldErrors.qualifications
@@ -431,6 +464,7 @@ export function OperatorRegistrationForm() {
               inputMode="numeric"
               placeholder="10"
               disabled={pending}
+              ref={experienceYearsRef}
               aria-invalid={Boolean(fieldErrors.experienceYears)}
               aria-describedby={
                 fieldErrors.experienceYears
@@ -452,6 +486,7 @@ export function OperatorRegistrationForm() {
               name="bio"
               placeholder="Consultant cardiologist with a focus on preventive heart care."
               disabled={pending}
+              ref={bioRef}
               aria-invalid={Boolean(fieldErrors.bio)}
               aria-describedby={
                 fieldErrors.bio ? "operator-bio-error" : "operator-bio-hint"
@@ -492,6 +527,7 @@ export function OperatorRegistrationForm() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 disabled={pending}
+                ref={passwordRef}
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={passwordDescribedBy}
               />
@@ -508,6 +544,7 @@ export function OperatorRegistrationForm() {
                 name="confirmPassword"
                 autoComplete="new-password"
                 disabled={pending}
+                ref={confirmPasswordRef}
                 aria-invalid={Boolean(fieldErrors.confirmPassword)}
                 aria-describedby={
                   fieldErrors.confirmPassword

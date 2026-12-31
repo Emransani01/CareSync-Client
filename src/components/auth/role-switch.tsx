@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 
 import { withNextPath } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,6 @@ const OPTIONS: ReadonlyArray<{
   { role: "operator", label: "Doctor / Operator", href: "/register/operator" },
 ];
 
-/** Role selection for registration, expressed as two real routes. */
 export function RoleSwitch({
   active,
   nextPath,
@@ -34,7 +33,7 @@ export function RoleSwitch({
             href={withNextPath(option.href, nextPath)}
             aria-current={active === option.role ? "page" : undefined}
             className={cn(
-              "flex min-h-11 items-center justify-center rounded-xl px-3 py-2 text-center text-xs font-semibold transition-colors focus-visible:ring-4 focus-visible:ring-emerald-500/20 focus-visible:outline-none sm:text-sm lg:min-h-8 lg:py-1",
+              "flex flex-col items-center justify-center rounded-xl px-3 py-2 text-center text-xs font-semibold transition-colors focus-visible:ring-4 focus-visible:ring-emerald-500/20 focus-visible:outline-none select-none",
               active === option.role
                 ? "bg-white text-emerald-700 shadow-xs"
                 : "text-slate-600 hover:text-emerald-700",

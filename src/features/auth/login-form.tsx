@@ -33,12 +33,23 @@ export function LoginForm() {
   const submittingRef = useRef(false);
   const [pending, setPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (status === "authenticated" && user) {
       router.replace(nextPath ?? dashboardPathForRole(user.role));
     }
   }, [status, user, nextPath, router]);
+
+// Focus first error field after render when errors exist
+  useEffect(() => {
+    if (fieldErrors.email) {
+      emailRef.current?.focus();
+    } else if (fieldErrors.password) {
+      passwordRef.current?.focus();
+    }
+  }, [fieldErrors]);
 
   if (status === "loading") {
     return (
@@ -56,6 +67,7 @@ export function LoginForm() {
       />
     );
   }
+
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -97,7 +109,7 @@ export function LoginForm() {
       eyebrow="Welcome back"
       title="Sign in to CareSync"
       description="Access your appointments, consultations, prescriptions, and care profile in one secure place."
-      badge={<Badge variant="soft">Patient · Doctor · Admin</Badge>}
+      badge={<Badge variant="soft">Patient Â· Doctor Â· Admin</Badge>}
       variant="plain"
       footer={
         <p className="text-center">
@@ -126,6 +138,7 @@ export function LoginForm() {
             autoComplete="email"
             placeholder="you@example.com"
             disabled={pending}
+            ref={emailRef}
             aria-invalid={Boolean(fieldErrors.email)}
             aria-describedby={
               fieldErrors.email ? "login-email-error" : undefined
@@ -144,6 +157,7 @@ export function LoginForm() {
             name="password"
             autoComplete="current-password"
             disabled={pending}
+            ref={passwordRef}
             aria-invalid={Boolean(fieldErrors.password)}
             aria-describedby={
               fieldErrors.password ? "login-password-error" : undefined
@@ -168,6 +182,14 @@ export function LoginForm() {
         </span>
         <span className="h-px flex-1 bg-slate-200" />
       </div>
+
+      {/* Accessible social login divider with screen-reader text */}
+      <p className="mt-4 text-center text-xs text-slate-500">
+        <span className="sr-only">Or continue with</span>
+        Continue with Google
+        <span className="sr-only">Or continue with</span>
+      </p>
+
       <GoogleAuthButton nextPath={nextPath} disabled={pending} />
       <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
         <ShieldCheck aria-hidden="true" className="size-3.5 text-emerald-600" />

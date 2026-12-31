@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   createContext,
@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api/client";
 import {
@@ -375,6 +376,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearSession();
       logoutInProgressRef.current -= 1;
     }
+    if (revoked) {
+      toast.success("Signed out successfully.");
+    } else {
+      toast.warning("You have been signed out on this device.");
+    }
+
     return revoked;
   }, [cancelInFlightRefresh, clearSession]);
 

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -44,12 +44,24 @@ export function PatientRegistrationForm() {
   const [avatarUrl, setAvatarUrl] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (status === "authenticated" && user) {
       router.replace(nextPath ?? dashboardPathForRole(user.role));
     }
   }, [status, user, nextPath, router]);
+
+// Focus first error field after render when errors exist
+  useEffect(() => {
+    if (fieldErrors.name) nameRef.current?.focus();
+    else if (fieldErrors.email) emailRef.current?.focus();
+    else if (fieldErrors.password) passwordRef.current?.focus();
+    else if (fieldErrors.confirmPassword) confirmPasswordRef.current?.focus();
+  }, [fieldErrors]);
 
   if (status === "loading") {
     return (
@@ -67,6 +79,7 @@ export function PatientRegistrationForm() {
       />
     );
   }
+
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -197,6 +210,7 @@ export function PatientRegistrationForm() {
                 autoComplete="name"
                 placeholder="Ayesha Rahman"
                 disabled={pending}
+                ref={nameRef}
                 aria-invalid={Boolean(fieldErrors.name)}
                 aria-describedby={
                   fieldErrors.name ? "patient-name-error" : undefined
@@ -218,6 +232,7 @@ export function PatientRegistrationForm() {
                 autoComplete="email"
                 placeholder="you@example.com"
                 disabled={pending}
+                ref={emailRef}
                 aria-invalid={Boolean(fieldErrors.email)}
                 aria-describedby={
                   fieldErrors.email ? "patient-email-error" : undefined
@@ -269,6 +284,7 @@ export function PatientRegistrationForm() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 disabled={pending}
+                ref={passwordRef}
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={passwordDescribedBy}
               />
@@ -285,6 +301,7 @@ export function PatientRegistrationForm() {
                 name="confirmPassword"
                 autoComplete="new-password"
                 disabled={pending}
+                ref={confirmPasswordRef}
                 aria-invalid={Boolean(fieldErrors.confirmPassword)}
                 aria-describedby={
                   fieldErrors.confirmPassword
@@ -313,7 +330,7 @@ export function PatientRegistrationForm() {
           {pending
             ? stage === "uploading"
               ? "Uploading image…"
-              : "Creating account…"
+              : "Creating account"
             : "Create patient account"}
         </Button>
       </form>

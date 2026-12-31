@@ -101,6 +101,9 @@ export function authErrorMessageFor(error: unknown): string {
   if (error.status === 409) {
     return "An account with these details may already exist. Try signing in.";
   }
+  if (error.status === 429) {
+    return "Too many attempts. Please wait a moment before trying again.";
+  }
   if (error.status === 403) {
     return "CareSync couldn't authorize this sign-in. Please contact support if the issue continues.";
   }
